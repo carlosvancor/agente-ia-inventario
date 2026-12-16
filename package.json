@@ -1,0 +1,53 @@
+{
+  "name": "agente-ia-inventario",
+  "version": "1.0.0",
+  "description": "API REST de inventario con Prisma + PostgreSQL",
+  "main": "dist/index.js",
+  "scripts": {
+    "dev": "tsx watch src/index.ts",
+    "dev:https": "powershell -ExecutionPolicy Bypass -File scripts/start-https.ps1",
+    "build": "tsc",
+    "start": "node dist/index.js",
+    "db:deploy": "prisma migrate deploy",
+    "postinstall": "prisma generate",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:smoke": "vitest run --config vitest.smoke.config.ts",
+    "test:db": "tsx tests/prepare-db.ts",
+    "db:generate": "prisma generate",
+    "db:migrate": "prisma migrate dev",
+    "db:studio": "prisma studio",
+    "db:seed:admin": "tsx src/seed_admin.ts",
+    "db:seed:sintetico": "tsx scripts/seed_sintetico_15000.ts",
+    "db:seed:comercial": "tsx scripts/seed_comercial.ts",
+    "db:seed:multitenant": "tsx scripts/seed-multi-tenant.ts",
+    "db:vincular-organizacion": "tsx scripts/vincular-organizacion.ts",
+    "db:reset": "prisma migrate reset --force"
+  },
+  "keywords": [],
+  "author": "Carlos Vancor",
+  "license": "MIT",
+  "type": "commonjs",
+  "devDependencies": {
+    "@types/bcrypt": "^6.0.0",
+    "@types/cors": "^2.8.19",
+    "@types/express": "^5.0.6",
+    "@types/jsonwebtoken": "^9.0.10",
+    "@types/node": "^25.0.3",
+    "tsx": "^4.21.0",
+    "typescript": "^5.9.3",
+    "vitest": "^4.1.10"
+  },
+  "dependencies": {
+    "@prisma/client": "^6.19.1",
+    "bcrypt": "^6.0.0",
+    "cors": "^2.8.5",
+    "dotenv": "^17.2.3",
+    "express": "^5.2.1",
+    "express-rate-limit": "^8.5.2",
+    "helmet": "^8.2.0",
+    "jsonwebtoken": "^9.0.3",
+    "prisma": "^6.19.1",
+    "xlsx": "^0.18.5"
+  }
+}

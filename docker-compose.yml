@@ -1,0 +1,62 @@
+# Postgres PROPIO del piloto de inventario.
+#
+# ── Por que existe este archivo ───────────────────────────────────────────────
+#
+# Hasta ahora este proyecto compartia servidor con otro proyecto: sus bases vivian
+# dentro del contenedor otro contenedor de Postgres. El 2026-08-22 se recreo el volumen
+# de ese servidor y se llevo por delante `bot_inventario` y `bot_inventario_test`.
+# Se verifico despues que no queda ninguna copia recuperable.
+#
+# Ese acoplamiento es lo que este compose elimina: contenedor propio, volumen
+# propio, red propia y puerto propio. Nada se comparte con otros proyectos, asi que un
+# `down -v` alli ya no puede tocar estos datos.
+#
+# ── Como se levanta ───────────────────────────────────────────────────────────
+#
+#   docker compose up -d
+#
+# Las credenciales salen de `.env` y NUNCA se escriben aqui literalmente.
+#
+# ── Aviso que cuesta caro olvidar ─────────────────────────────────────────────
+#
+# La imagen de Postgres fija la contrasena en el `initdb`, la PRIMERA vez que
+# arranca sobre un volumen vacio. Cambiar POSTGRES_PASSWORD despues y recrear el
+# contenedor NO la cambia dentro del cluster: la unica forma es recrear el
+# volumen, y eso borra los datos. Fue exactamente la cadena que causo el
+# incidente del 2026-08-22. Deja la credencial correcta ANTES del primer arranque.
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: botinv-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+    ports:
+      # Solo loopback. Nunca 0.0.0.0: esta base no tiene por que ser visible
+      # desde la red local. 5433 para no chocar con el 5432 estandar de Postgres.
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - botinv_pgdata:/var/lib/postgresql/data
+    networks:
+      - botinv-net
+    healthcheck:
+      # Comprueba que el servidor ACEPTA conexiones para este rol y esta base,
+      # no solo que el proceso este vivo.
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+volumes:
+  botinv_pgdata:
+    # Nombre explicito: sin esto compose lo prefijaria con el del proyecto y
+    # saldria `agente_ia_inventario_botinv_pgdata`.
+    name: botinv_pgdata
+
+networks:
+  botinv-net:
+    name: botinv-net

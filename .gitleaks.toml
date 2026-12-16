@@ -1,0 +1,37 @@
+# Configuracion de Gitleaks para Agente_IA_Inventario.
+#
+# ════════════════════════════════════════════════════════════════════════════
+# LO QUE ESTE ARCHIVO NO HACE
+# ════════════════════════════════════════════════════════════════════════════
+#
+# No sustituye el conjunto de reglas por defecto: lo EXTIENDE. No desactiva
+# ninguna regla. No exceptua ninguna extension: *.pem, *.key, *.p12 y *.pfx
+# siguen vigilados en todo el repositorio. No exceptua ningun directorio --
+# ni `src/`, ni `tests/`, ni `prisma/`, ni `scripts/`. No exceptua ningun
+# commit. No exceptua `.env` ni ninguna de sus variantes.
+#
+# A dia de hoy NO HAY NINGUNA EXCEPCION, y no hace falta ninguna: el escaneo
+# previo a versionar el Agente -arbol de trabajo completo (1,33 MB) e historia
+# entera (13 commits)- termino con CERO hallazgos.
+#
+# ── POR QUE NO LLEVA ALLOWLIST DE RUTAS ────────────────────────────────────
+#
+# Podria parecer necesaria para excluir `.env`, `node_modules/`, `dist/` y los
+# `*.log`. No lo es, y anadirla seria peor:
+#
+#   - En CI el escaneo corre en modo `git`, que solo ve lo COMMITEADO. Nada de
+#     eso esta versionado -lo impide .gitignore-, asi que nunca llega al
+#     escaner. Una exclusion para algo que no puede aparecer es una exclusion
+#     que nadie revisa y que un dia cubre algo que si importa.
+#   - Una allowlist de rutas se ensancha sola. `.env` hoy, `.env.example`
+#     manana "porque es igual", y despues un directorio entero.
+#
+# Si algun dia hace falta una excepcion, debe ir anclada por los dos extremos
+# a una RUTA EXACTA y a UNA REGLA concreta, con el motivo escrito aqui --
+# nunca a una extension, un directorio o un commit. Es la misma politica que
+# otros servicios documenta para sus fixtures TLS.
+
+title = "Agente_IA_Inventario"
+
+[extend]
+useDefault = true

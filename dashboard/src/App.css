@@ -1,0 +1,859 @@
+/* ─────────────────────────────────────────────────────────────────────────────
+   Dashboard de Inventario
+   Estilo SaaS B2B: superficie clara, tarjetas blancas, azul corporativo.
+   El verde se reserva a magnitudes positivas y el rojo a alertas — nunca como
+   color decorativo, para que un color fuerte en pantalla siempre signifique algo.
+   ───────────────────────────────────────────────────────────────────────────── */
+
+:root {
+  --canvas: #f4f6f8;
+  --surface: #ffffff;
+  --surface-alt: #f8fafc;
+  --border: #e2e8f0;
+  --border-strong: #cbd5e1;
+
+  --text: #0f172a;
+  --text-muted: #64748b;
+  --text-faint: #94a3b8;
+
+  --brand: #2563eb;
+  --brand-dark: #1d4ed8;
+  --brand-soft: #eff6ff;
+
+  --positive: #059669;
+  --positive-soft: #ecfdf5;
+  --danger: #dc2626;
+  --danger-soft: #fef2f2;
+  --warning: #b45309;
+  --warning-soft: #fffbeb;
+
+  --radius: 10px;
+  --shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 1px 3px rgba(15, 23, 42, 0.06);
+}
+
+/* ── Estructura ────────────────────────────────────────────────────────────── */
+
+.app-shell {
+  max-width: 1600px;
+  margin: 0 auto;
+  padding: 24px 28px 40px;
+}
+
+@media (max-width: 1400px) {
+  .app-shell {
+    padding: 20px 20px 32px;
+  }
+}
+
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+
+/* ── Cabecera ──────────────────────────────────────────────────────────────── */
+
+.topbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 20px;
+  flex-wrap: wrap;
+  padding-bottom: 20px;
+  margin-bottom: 20px;
+  border-bottom: 1px solid var(--border);
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.brand-mark {
+  width: 38px;
+  height: 38px;
+  border-radius: 8px;
+  background: var(--brand);
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+  font-size: 0.8rem;
+  letter-spacing: 0.5px;
+  flex-shrink: 0;
+}
+
+.brand-title {
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: 600;
+  color: var(--text);
+  letter-spacing: -0.01em;
+}
+
+.brand-subtitle {
+  margin: 2px 0 0;
+  font-size: 0.8125rem;
+  color: var(--text-muted);
+}
+
+.topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.alert-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 13px;
+  border-radius: 999px;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  background: var(--surface-alt);
+  border: 1px solid var(--border);
+  color: var(--text-muted);
+}
+
+.alert-pill.is-active {
+  background: var(--danger-soft);
+  border-color: #fecaca;
+  color: var(--danger);
+  font-weight: 600;
+}
+
+.alert-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+  flex-shrink: 0;
+}
+
+.btn {
+  padding: 8px 15px;
+  border-radius: 7px;
+  font-weight: 500;
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--text);
+  transition: background-color 0.15s, border-color 0.15s;
+}
+
+.btn:hover {
+  background: var(--surface-alt);
+  border-color: var(--text-faint);
+}
+
+.btn-primary {
+  background: var(--brand);
+  border-color: var(--brand);
+  color: #fff;
+}
+
+.btn-primary:hover {
+  background: var(--brand-dark);
+  border-color: var(--brand-dark);
+}
+
+/* ── KPIs ──────────────────────────────────────────────────────────────────── */
+
+.kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 16px;
+  margin-bottom: 20px;
+}
+
+.kpi {
+  padding: 18px 20px;
+}
+
+.kpi-label {
+  display: block;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.kpi-value {
+  margin-top: 8px;
+  font-size: 1.75rem;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  color: var(--text);
+  line-height: 1.15;
+}
+
+.kpi-value.is-positive {
+  color: var(--positive);
+}
+
+.kpi-value.is-danger {
+  color: var(--danger);
+}
+
+.kpi-value.is-compact {
+  font-size: 1.35rem;
+}
+
+.kpi-hint {
+  margin-top: 6px;
+  font-size: 0.75rem;
+  color: var(--text-faint);
+}
+
+/* KPIs que navegan. Son <button>, no <div>, para que funcionen con teclado y
+   lectores de pantalla; se les quita el aspecto de botón y se les deja el de
+   tarjeta. */
+.kpi-action {
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.15s, box-shadow 0.15s, transform 0.1s;
+}
+
+.kpi-action:hover:not(:disabled) {
+  border-color: var(--brand);
+  box-shadow: 0 2px 8px rgba(37, 99, 235, 0.12);
+}
+
+.kpi-action:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+.kpi-action:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+}
+
+.kpi-action:disabled {
+  cursor: default;
+  opacity: 0.65;
+}
+
+.kpi-action.is-active {
+  border-color: var(--brand);
+  box-shadow: inset 3px 0 0 var(--brand);
+}
+
+.kpi-action.is-active.is-alert {
+  border-color: var(--danger);
+  box-shadow: inset 3px 0 0 var(--danger);
+  background: var(--danger-soft);
+}
+
+/* ── Barra de filtros activos ──────────────────────────────────────────────── */
+
+.filter-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+  padding: 10px 20px;
+  background: var(--surface-alt);
+  border-bottom: 1px solid var(--border);
+}
+
+.chips {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 6px 4px 11px;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 500;
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  color: var(--text-muted);
+}
+
+.chip.is-alert {
+  background: var(--danger-soft);
+  border-color: #fecaca;
+  color: var(--danger);
+}
+
+.chip-x {
+  border: none;
+  background: transparent;
+  color: inherit;
+  font-size: 0.95rem;
+  line-height: 1;
+  padding: 0 3px;
+  border-radius: 50%;
+  opacity: 0.6;
+}
+
+.chip-x:hover {
+  opacity: 1;
+}
+
+.filter-bar-right {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.filter-count {
+  font-size: 0.75rem;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.btn-sm {
+  padding: 5px 11px;
+  font-size: 0.75rem;
+}
+
+/* ── Panel de gráfico ──────────────────────────────────────────────────────── */
+
+.panel {
+  margin-bottom: 20px;
+}
+
+.panel-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 16px;
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--border);
+}
+
+.panel-title {
+  margin: 0;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.panel-note {
+  font-size: 0.75rem;
+  color: var(--text-faint);
+}
+
+.panel-body {
+  padding: 18px 12px 6px;
+}
+
+/* Tooltip propio del gráfico: el de Recharts por defecto solo admite pares
+   clave/valor planos, y en el modo detallado hay que mostrar SKU, stock y riesgo
+   con jerarquías distintas. */
+.chart-tip {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.08);
+  padding: 10px 12px;
+  font-size: 0.8125rem;
+  min-width: 190px;
+}
+
+.chart-tip-title {
+  font-weight: 600;
+  color: var(--text);
+  margin-bottom: 7px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--border);
+  line-height: 1.35;
+}
+
+.chart-tip-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 18px;
+  margin-top: 3px;
+  color: var(--text-muted);
+}
+
+.chart-tip-row strong {
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+.chart-tip-row strong.is-danger {
+  color: var(--danger);
+}
+
+.chart-tip-flag {
+  margin-top: 8px;
+  padding: 4px 8px;
+  border-radius: 5px;
+  background: var(--danger-soft);
+  color: var(--danger);
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-align: center;
+}
+
+/* ── Barra de herramientas de la tabla ─────────────────────────────────────── */
+
+.toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+  padding: 14px 20px;
+  border-bottom: 1px solid var(--border);
+}
+
+.search {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  flex: 1 1 260px;
+  max-width: 420px;
+  padding: 8px 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: 7px;
+  background: var(--surface-alt);
+  transition: border-color 0.15s, background-color 0.15s;
+}
+
+.search:focus-within {
+  border-color: var(--brand);
+  background: var(--surface);
+}
+
+.search-icon {
+  color: var(--text-faint);
+  font-size: 0.875rem;
+  line-height: 1;
+}
+
+.search input {
+  border: none;
+  outline: none;
+  background: transparent;
+  width: 100%;
+  font-size: 0.875rem;
+  font-family: inherit;
+  color: var(--text);
+}
+
+.search input::placeholder {
+  color: var(--text-faint);
+}
+
+.filter {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.filter-label {
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.filter select {
+  padding: 8px 11px;
+  border: 1px solid var(--border-strong);
+  border-radius: 7px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 0.875rem;
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.filter select:focus {
+  outline: none;
+  border-color: var(--brand);
+}
+
+/* ── Tabla ─────────────────────────────────────────────────────────────────── */
+
+.table-scroll {
+  overflow: auto;
+  max-height: 46vh;
+  border-radius: 0 0 var(--radius) var(--radius);
+}
+
+table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  min-width: 900px;
+}
+
+thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--surface-alt);
+  padding: 11px 14px;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  text-align: center;
+  border-bottom: 1px solid var(--border);
+  white-space: nowrap;
+}
+
+thead th.col-left {
+  text-align: left;
+}
+
+tbody td {
+  padding: 11px 14px;
+  font-size: 0.8125rem;
+  text-align: center;
+  color: var(--text);
+  border-bottom: 1px solid #f1f5f9;
+}
+
+tbody tr:last-child td {
+  border-bottom: none;
+}
+
+tbody tr:hover td {
+  background: #fafcff;
+}
+
+td.col-left {
+  text-align: left;
+}
+
+.cell-risk {
+  font-weight: 600;
+  color: var(--danger);
+  font-variant-numeric: tabular-nums;
+}
+
+.cell-risk.is-zero {
+  color: var(--text-faint);
+  font-weight: 400;
+}
+
+.cell-sku {
+  font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, monospace;
+  font-size: 0.75rem;
+  color: var(--brand);
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.cell-name {
+  color: var(--text);
+  max-width: 340px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* KPI sin dato disponible: se atenúa para que un "—" no se lea como un cero. */
+.kpi.is-muted .kpi-value {
+  color: var(--text-faint);
+}
+
+/* Etiquetas de rotación en la fila del producto. */
+.badge-rot {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  vertical-align: middle;
+  white-space: nowrap;
+}
+
+.badge-rot.is-traslado {
+  background: var(--brand-soft);
+  border: 1px solid #bfdbfe;
+  color: var(--brand-dark);
+}
+
+.badge-rot.is-remate {
+  background: #fef3c7;
+  border: 1px solid #fcd34d;
+  color: #92400e;
+}
+
+.stock-value {
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+}
+
+/* Estado crítico sin parpadeos: una píldora estática se lee mejor y no cansa en
+   una pantalla que alguien mira durante horas. */
+.stock-pill {
+  display: inline-block;
+  min-width: 34px;
+  padding: 3px 8px;
+  border-radius: 5px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Contraste deliberado: con los tonos -soft (#fef2f2 / #fffbeb) las celdas de
+   1–19 u. eran indistinguibles del fondo blanco y parecía que solo se
+   resaltaban los agotados. Ambos estados llevan borde para que se lean también
+   en pantallas con poco contraste o impresos en blanco y negro. */
+/* Agotado en rojo sólido: es el estado más urgente y el menos frecuente, así que
+   puede permitirse el peso visual sin saturar la tabla. */
+.stock-pill.is-out {
+  background: #dc2626;
+  border: 1px solid #dc2626;
+  color: #ffffff;
+}
+
+.stock-pill.is-low {
+  background: #fef3c7;
+  border: 1px solid #fcd34d;
+  color: #92400e;
+}
+
+/* ── Leyenda de estados de stock ───────────────────────────────────────────── */
+
+.stock-legend {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.75rem;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.legend-item .stock-pill {
+  min-width: 0;
+  padding: 2px 7px;
+  font-size: 0.6875rem;
+}
+
+.eta {
+  display: block;
+  margin-top: 3px;
+  font-size: 0.6875rem;
+  font-weight: 400;
+  color: var(--text-faint);
+}
+
+/* Etiqueta de estado bajo el número de una celda crítica. */
+.cell-state {
+  display: block;
+  margin-top: 3px;
+  font-size: 0.625rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+
+.cell-state.is-out {
+  color: #b91c1c;
+}
+
+.cell-state.is-low {
+  color: #92400e;
+}
+
+/* Un fondo tenue en toda la celda crítica ayuda a barrer la tabla en diagonal
+   sin tener que leer cada número. */
+td.cell-crit {
+  background: #fffdf7;
+}
+
+tbody tr:hover td.cell-crit {
+  background: #fff9ec;
+}
+
+/* ── Paneles de Diagnóstico / Plan logístico ───────────────────────────────── */
+
+.drawer {
+  margin-bottom: 20px;
+}
+
+.drawer-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  padding: 14px 20px;
+  border-bottom: 1px solid var(--border);
+}
+
+.drawer-body {
+  padding: 18px 20px 20px;
+}
+
+.drawer-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 14px;
+  margin-bottom: 20px;
+}
+
+.drawer-stat {
+  padding: 12px 14px;
+  background: var(--surface-alt);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.drawer-stat-label {
+  display: block;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.drawer-stat strong {
+  display: block;
+  margin-top: 5px;
+  font-size: 1.375rem;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+.drawer-stat strong.is-danger { color: var(--danger); }
+.drawer-stat strong.is-warning { color: var(--warning); }
+
+.drawer-stat-note {
+  display: block;
+  margin-top: 3px;
+  font-size: 0.6875rem;
+  color: var(--text-faint);
+}
+
+.drawer-subtitle {
+  margin: 0 0 10px;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.drawer-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.drawer-list li {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 9px 14px;
+  font-size: 0.8125rem;
+  border-bottom: 1px solid #f1f5f9;
+}
+
+.drawer-list li:last-child { border-bottom: none; }
+.drawer-list li:nth-child(odd) { background: var(--surface-alt); }
+
+.drawer-list-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-muted);
+}
+
+.drawer-list-move {
+  font-size: 0.75rem;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.drawer-list .is-danger { color: var(--danger); font-weight: 600; font-variant-numeric: tabular-nums; }
+.drawer-list .is-faint { color: var(--text-faint); font-variant-numeric: tabular-nums; }
+
+.drawer-empty {
+  margin: 0;
+  padding: 16px;
+  text-align: center;
+  font-size: 0.8125rem;
+  color: var(--text-muted);
+  background: var(--surface-alt);
+  border: 1px dashed var(--border-strong);
+  border-radius: 8px;
+}
+
+.drawer-notice {
+  padding: 18px 20px;
+  background: var(--brand-soft);
+  border: 1px solid #bfdbfe;
+  border-radius: 8px;
+  font-size: 0.8125rem;
+  color: var(--text-muted);
+  line-height: 1.55;
+}
+
+.drawer-notice strong {
+  display: block;
+  margin-bottom: 5px;
+  color: var(--brand-dark);
+  font-size: 0.875rem;
+}
+
+/* Botón de cabecera con su panel abierto. */
+.btn.is-open {
+  background: var(--brand-soft);
+  border-color: var(--brand);
+  color: var(--brand-dark);
+  font-weight: 600;
+}
+
+.empty-state {
+  padding: 48px 20px;
+  text-align: center;
+  color: var(--text-muted);
+  font-size: 0.875rem;
+}
+
+.empty-state strong {
+  display: block;
+  margin-bottom: 5px;
+  color: var(--text);
+  font-weight: 600;
+}
+
+/* ── Pie ───────────────────────────────────────────────────────────────────── */
+
+.footer {
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  font-size: 0.75rem;
+  color: var(--text-faint);
+}

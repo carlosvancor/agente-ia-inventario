@@ -1,0 +1,61 @@
+name: gitleaks
+
+# Deteccion de secretos en el arbol y en la historia completa del Agente.
+#
+# Este workflow NO ejecuta codigo del proyecto: no instala dependencias, no
+# levanta PostgreSQL ni Ollama, no corre pruebas y no construye nada. Solo hace
+# checkout y escanea. Esa contencion es deliberada: un job que no ejecuta nada
+# del repositorio no puede ser el vehiculo de lo que el propio repositorio
+# traiga -- y este repositorio maneja JWT_SECRET, DATABASE_URL y INVENTORY_API_TOKEN.
+#
+# Es el mismo workflow que ya corre en verde en plataforma principal y en otros servicios,
+# con los mismos dos SHA. La unica diferencia es la rama: aqui es `main`.
+#
+# Las acciones se fijan por SHA y no por etiqueta. Una etiqueta como `v2` es
+# movil: quien controle el repositorio de la accion puede reapuntarla a otro
+# commit sin que aqui cambie nada. El SHA no se puede reapuntar.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout con historial completo
+        # fetch-depth: 0 es imprescindible. Con el checkout superficial por
+        # defecto, gitleaks solo veria el ultimo commit: un secreto retirado
+        # en un commit posterior seguiria en la historia, seguiria siendo
+        # valido, y pasaria sin ser detectado.
+        #
+        # persist-credentials: false evita que la credencial del checkout
+        # quede escrita en .git/config dentro del workspace. El escaneo no
+        # necesita empujar nada, y una credencial en disco es superficie que
+        # no hace falta ofrecer.
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Gitleaks
+        # Un hallazgo hace que la accion salga con codigo distinto de cero y
+        # el job falla. No se pone continue-on-error a proposito: un escaner
+        # que no bloquea es un aviso que se aprende a ignorar.
+        #
+        # La accion escanea la historia completa por si misma; no se le pasa
+        # --no-git, que la dejaria mirando solo el arbol de trabajo y le
+        # ocultaria justo los secretos que ya se creyeron borrados.
+        #
+        # GITLEAKS_CONFIG apunta a la configuracion versionada del repositorio,
+        # para que lo que corre en CI sea exactamente lo que se revisa en el
+        # diff y no un conjunto de reglas implicito.
+        uses: gitleaks/gitleaks-action@83373cf2f8c4db6e24b41c1a9b086bb9619e9cd3
+        env:
+          GITLEAKS_CONFIG: .gitleaks.toml

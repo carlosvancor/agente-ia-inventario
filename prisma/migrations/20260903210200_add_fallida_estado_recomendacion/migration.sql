@@ -1,0 +1,36 @@
+-- Bloque 1C — un quinto estado para las recomendaciones que no se pudieron
+-- ejecutar.
+--
+-- Escrita a mano. No se usa `prisma migrate diff`.
+--
+-- ── Por qué existe esta migración, que no estaba en la lista del bloque ──────
+--
+-- La decisión 3 del bloque dice: "si falla de nuevo, marcar recomendación como
+-- FALLIDA y registrar error". `EstadoRecomendacion` solo tenía NUEVA,
+-- EN_PROCESO, APLICADA y DESCARTADA, así que esa decisión no se podía cumplir
+-- sin añadir el valor. Es una sentencia y no reescribe ninguna fila.
+--
+-- ── Por qué no basta con dejarla en NUEVA ────────────────────────────────────
+--
+-- Porque un fallo silencioso que se reintenta solo en cada pasada es
+-- indistinguible de una acción que nunca llega a ejecutarse, y nadie se entera
+-- de que hay algo atascado. FALLIDA saca el problema a la superficie: la acción
+-- deja de estar en el tablero de pendientes y queda contada aparte.
+--
+-- ── Por qué no es DESCARTADA ─────────────────────────────────────────────────
+--
+-- DESCARTADA significa que la acción no se va a hacer. FALLIDA significa que se
+-- intentó y no se pudo, que es información operativa distinta: la primera no
+-- requiere que nadie mire, la segunda sí.
+--
+-- ── Seguridad dentro de la transacción de Prisma ─────────────────────────────
+--
+-- Desde PostgreSQL 12, ALTER TYPE ... ADD VALUE puede ejecutarse dentro de un
+-- bloque de transacción siempre que el valor nuevo no se USE en la misma. Esta
+-- migración solo lo añade. El servidor de este proyecto es PostgreSQL 16.
+--
+-- IF NOT EXISTS lo hace repetible: si se reaplicara sobre una base que ya lo
+-- tiene, no falla en vez de dejar el historial a medias.
+
+-- AlterEnum
+ALTER TYPE "EstadoRecomendacion" ADD VALUE IF NOT EXISTS 'FALLIDA';

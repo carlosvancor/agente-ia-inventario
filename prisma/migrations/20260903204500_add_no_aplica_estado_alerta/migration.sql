@@ -1,0 +1,32 @@
+-- Bloque 1B.1 — cierre automático de alertas por desaparición del problema.
+--
+-- Añade un quinto estado a "EstadoAlerta". Escrita a mano, como el resto de
+-- migraciones de este proyecto: `prisma migrate diff` ya propuso una vez borrar
+-- un índice con INCLUDE que estaba puesto a propósito, y desde entonces no se
+-- usa para generar nada.
+--
+-- ── Por qué un estado nuevo y no RESUELTA ────────────────────────────────────
+--
+-- Una alerta que deja de detectarse no es una alerta atendida. La celda volvió
+-- a tener stock, el cliente volvió a comprar, la reserva se liberó sola. Si eso
+-- se marcara RESUELTA, el histórico diría que alguien hizo un trabajo que nadie
+-- hizo, y cualquier medida futura sobre "cuántas alertas se atienden" quedaría
+-- inflada desde el primer día.
+--
+-- ── Por qué esto es seguro dentro de la transacción de la migración ──────────
+--
+-- Hasta PostgreSQL 11, ALTER TYPE ... ADD VALUE no podía ejecutarse dentro de
+-- un bloque de transacción, y Prisma envuelve cada migración en una. Desde la
+-- 12 sí se puede, con una condición: el valor nuevo no puede USARSE en la misma
+-- transacción que lo crea. Esta migración solo lo añade —no hay ningún UPDATE
+-- que lo escriba—, así que cumple. El servidor de este proyecto es PostgreSQL
+-- 16.
+--
+-- IF NOT EXISTS lo hace repetible: si la migración se reaplicara sobre una base
+-- que ya lo tiene, no falla en vez de dejar el historial a medias.
+--
+-- No hay ALTER TABLE: las filas existentes conservan su estado y el DEFAULT de
+-- la columna sigue siendo NUEVA. La migración no reescribe ni una fila.
+
+-- AlterEnum
+ALTER TYPE "EstadoAlerta" ADD VALUE IF NOT EXISTS 'NO_APLICA';

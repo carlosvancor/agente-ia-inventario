@@ -1,0 +1,49 @@
+:root {
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue",
+    Arial, sans-serif;
+  line-height: 1.5;
+  font-weight: 400;
+
+  /* Dashboard corporativo: se fija el esquema claro en vez de heredar el del
+     sistema. Antes `color-scheme: light dark` volvía el fondo oscuro en equipos
+     con tema oscuro y el diseño se veía distinto en cada máquina. */
+  color-scheme: light;
+  color: #0f172a;
+  background-color: #f4f6f8;
+
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* El body NO centra con flex: el layout lo gobierna .app-shell. La plantilla de
+   Vite traía `display:flex; place-items:center`, pensado para su landing de
+   demo, y encogía el dashboard a una columna centrada. */
+body {
+  margin: 0;
+  min-width: 320px;
+  min-height: 100vh;
+  background-color: #f4f6f8;
+}
+
+a {
+  font-weight: 500;
+  color: #2563eb;
+  text-decoration: none;
+}
+a:hover {
+  color: #1d4ed8;
+}
+
+button {
+  font-family: inherit;
+  font-size: 0.875rem;
+  cursor: pointer;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}

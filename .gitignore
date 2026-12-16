@@ -1,0 +1,87 @@
+#  Dependencias
+node_modules/
+
+#  Secretos
+# .env contiene credenciales reales. Solo se versiona .env.example.
+.env
+.env.*
+!.env.example
+
+#  Build
+# dist/ se regenera con `npm run build`. Nunca editar ni versionar.
+dist/
+*.tsbuildinfo
+
+#  Prisma
+# Cliente generado por `prisma generate` (corre en postinstall).
+/src/generated/prisma
+
+#  Logs
+*.log
+logs/
+
+
+#  Ruido del sistema operativo
+Thumbs.db
+.DS_Store
+
+#  Volcados y respaldos de base de datos
+# Preventivo: el seed sintetico genera 225.000 filas, y un pg_dump en la raiz
+# entraria en el siguiente `git add` sin que nada avisara. Ninguno esta
+# versionado hoy; esto es para que siga siendo asi.
+*.dump
+*.backup
+*.bak
+*.sql.gz
+*.tar.gz
+*.tgz
+
+#  Material criptografico y certificados locales
+*.pem
+*.key
+*.p12
+*.pfx
+
+#  Cobertura y temporales de las suites
+# Preventivo: vitest escribe coverage/ en cuanto alguien pase --coverage, y ese
+# directorio son miles de archivos generados. Hoy no existe; esto es para que si
+# aparece no entre en el siguiente `git add`.
+coverage/
+.vitest/
+tmp/
+temp/
+
+#  Datos locales de contenedores
+# docker-compose.yml puede montar un volumen local. Si alguna vez se materializa
+# en el arbol, contiene los datos de PostgreSQL en crudo: nunca se versiona.
+docker-data/
+
+#  Bases locales en archivo
+# El proyecto usa PostgreSQL, no SQLite. Estas reglas existen por si alguien
+# genera una base en archivo para una prueba rapida: seria un volcado de datos.
+# NO se anade *.sql: las migraciones de prisma/migrations/ son .sql y SI se
+# versionan.
+*.sqlite
+*.sqlite3
+*.db
+
+#  Configuracion personal de editores
+.vscode/
+.idea/
+*.swp
+
+dist/
+dist.pre-*/
+*.log
+
+Productos.xlsx
+Productos.csv
+
+docs/legal/
+legal/
+README_cliente_demo.md
+docs/PLAN_OPERACION_REAL.md
+
+
+
+.claude/

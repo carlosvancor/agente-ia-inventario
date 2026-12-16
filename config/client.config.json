@@ -1,0 +1,6 @@
+{
+  "clientName": "Inventario",
+  "hostingProvider": "local",
+  "databaseProvider": "PostgreSQL propio",
+  "claudeApiKey": ""
+}

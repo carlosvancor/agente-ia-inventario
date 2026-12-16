@@ -1,0 +1,931 @@
+// --- CONFIGURACIÓN ---
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// --- TENANCY ---
+
+/// Un cliente de Inventario. Toda fila de negocio pertenece a exactamente una.
+///
+/// El id es texto y no autoincremental a proposito: se elige al dar de alta
+/// ("org-alpha") y viaja en tokens, registros y auditoria. Un entero
+/// secuencial revelaria cuantos clientes hay y haria trivial nombrar el de
+/// al lado.
+model Organizacion {
+  id       String   @id
+  nombre   String
+  activa   Boolean  @default(true)
+  creadaEn DateTime @default(now())
+
+  usuarios        Usuario[]
+  sucursales      Sucursal[]
+  productos       Producto[]
+  inventarios     Inventario[]
+  movimientos     MovimientoInventario[]
+  ventas          Venta[]
+  clientes        Cliente[]
+  proveedores     Proveedor[]
+  ordenesCompra   OrdenCompra[]
+  detallesCompra  DetalleCompra[]
+  metricas        CIMetrics[]
+  alertas         Alerta[]
+  recomendaciones Recomendacion[]
+  traslados       Traslado[]
+  ejecuciones     AuditoriaEjecucion[]
+
+  /// Identificadores con los que sistemas externos se refieren a esta
+  /// organizacion. Ver docs/FC-C1-correspondencia.md.
+  externas           OrganizacionExterna[]
+  auditoriaConsultas AuditoriaConsulta[]
+}
+
+/// Como un sistema externo nombra a una organizacion de este Agente.
+///
+/// ── Por que la correspondencia vive AQUI y no en el sistema externo ─────────
+///
+/// Porque quien decide que datos entrega tiene que ser quien los guarda. Si el
+/// mapa viviera en Plataforma, el Agente recibiria un `organizationId` propio que
+/// no ha verificado y tendria que creerselo; un error alli se convertiria en
+/// acceso cruzado aqui. Resolviendo en este lado, un error externo produce
+/// "no encontrado", no los datos de otro cliente.
+///
+/// ── Por que la clave primaria es (proveedor, externalId) ───────────────────
+///
+/// Un mismo uuid puede significar cosas distintas en dos sistemas. El proveedor
+/// forma parte de la identidad, no es una etiqueta.
+///
+/// ── Por que NO lleva `organizationId` como campo con inquilino ─────────────
+///
+/// Esta tabla se consulta ANTES de que exista contexto de organizacion: es
+/// justamente lo que lo establece. Por eso NO figura en MODELOS_CON_TENANT
+/// (src/tenancy/prisma-tenant.ts) y la extension la deja pasar sin filtrar,
+/// igual que a `Organizacion` y a `Rol`. Incluirla haria que la resolucion
+/// fallara cerrada contra si misma.
+model OrganizacionExterna {
+  /// Sistema que emite el identificador. Lista cerrada en correspondencia.ts.
+  proveedor  String
+  /// El identificador tal y como lo emite ese sistema. Para plataforma, el uuid
+  /// de platform.organizations.
+  externalId String
+
+  organizationId String
+  organizacion   Organizacion @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+  /// Desactivar corta el acceso sin borrar el rastro de que existio.
+  activa   Boolean  @default(true)
+  creadaEn DateTime @default(now())
+
+  @@id([proveedor, externalId])
+  /// Una organizacion interna se corresponde con UNA externa como maximo. Dos
+  /// externas apuntando a la misma interna significaria que dos inquilinos de
+  /// Plataforma ven los mismos datos: una fuga entre clientes creada por
+  /// configuracion, indistinguible de un error de tecleo. Lo impide la base.
+  @@unique([organizationId])
+}
+
+// Sin `@@index([organizationId])`: el `@@unique` de arriba ya crea su indice, y
+// declarar los dos produciria dos indices sobre la misma columna. El plan de
+// FC-C1 pedia un indice; esto lo cumple con mas fuerza, porque ademas impide el
+// duplicado en vez de solo acelerar su busqueda.
+
+// --- SEGURIDAD Y USUARIOS ---
+model Usuario {
+  id Int @id @default(autoincrement())
+
+  /// Tenant dueno de la fila. Ver docs/FC-B-tenancy.md.
+  organizationId String       @default("")
+  organizacion   Organizacion @relation(fields: [organizationId], references: [id])
+  email          String       @unique
+  passwordHash   String
+  nombre         String?
+  creadoEn       DateTime     @default(now())
+  actualizadoEn  DateTime     @updatedAt
+
+  rolId Int
+  rol   Rol @relation(fields: [rolId], references: [id])
+
+  // Control por sucursal (opcional): null = acceso a todas las sucursales.
+  sucursalId Int?
+  sucursal   Sucursal? @relation(fields: [sucursalId], references: [id])
+
+  movimientos MovimientoInventario[] // Ajustes de stock originados por este usuario
+  ejecuciones AuditoriaEjecucion[] // Corridas automaticas que lanzo
+}
+
+model Rol {
+  id       Int             @id @default(autoincrement())
+  nombre   String          @unique // Ej: "ADMIN", "VENDEDOR"
+  usuarios Usuario[]
+  permisos RolesPermisos[]
+}
+
+model Permiso {
+  id          Int             @id @default(autoincrement())
+  clave       String          @unique // Ej: "INVENTARIO_READ"
+  descripcion String?
+  roles       RolesPermisos[]
+}
+
+model RolesPermisos {
+  rolId     Int
+  permisoId Int
+  rol       Rol     @relation(fields: [rolId], references: [id])
+  permiso   Permiso @relation(fields: [permisoId], references: [id])
+
+  @@id([rolId, permisoId]) // Llave compuesta
+}
+
+// --- CORE DE NEGOCIO (¡Esto era lo que faltaba!) ---
+
+model Sucursal {
+  id Int @id @default(autoincrement())
+
+  /// Tenant dueno de la fila. Ver docs/FC-B-tenancy.md.
+  organizationId String       @default("")
+  organizacion   Organizacion @relation(fields: [organizationId], references: [id])
+  codigo         String // Ej: "BOG-01"
+  nombre         String
+  ubicacion      String? // Compatibilidad: "Ciudad, Departamento" en un solo texto
+
+  // Geografía estructurada. `ubicacion` se conserva porque ya hay consumidores
+  // que la leen, pero agrupar por departamento partiendo esa cadena por la coma
+  // es frágil —y se rompe con "Bogotá D.C., Bogotá D.C."—, así que el dato real
+  // vive aquí. Son 15 filas: normalizar hacia arriba no cuesta nada.
+  //
+  // La geografía del CLIENTE se deriva de estas columnas a través de
+  // `Cliente.sucursalPreferidaId`. Deliberadamente NO se duplica en Cliente:
+  // dos copias permiten el estado imposible "cliente de Cali con sede en
+  // Medellín", y el Agente IA acabaría afirmando las dos cosas a la vez.
+  ciudad       String?
+  departamento String?
+
+  stocks                 Inventario[] // Relación con el stock
+  ventas                 Venta[] // Historial de ventas de esta sucursal
+  usuarios               Usuario[] // Usuarios asignados a esta sucursal
+  ordenesCompra          OrdenCompra[] // Órdenes de compra recibidas en esta sucursal
+  movimientos            MovimientoInventario[] // Asientos del ledger de stock
+  clientesPreferentes    Cliente[] // Clientes cuya sede habitual es esta
+  alertas                Alerta[]
+  recomendacionesOrigen  Recomendacion[]        @relation("RecomendacionOrigen")
+  recomendacionesDestino Recomendacion[]        @relation("RecomendacionDestino")
+  trasladosSalida        Traslado[]             @relation("TrasladoOrigen")
+  trasladosEntrada       Traslado[]             @relation("TrasladoDestino")
+
+  @@unique([organizationId, codigo])
+}
+
+model Producto {
+  id Int @id @default(autoincrement())
+
+  /// Tenant dueno de la fila. Ver docs/FC-B-tenancy.md.
+  organizationId String       @default("")
+  organizacion   Organizacion @relation(fields: [organizationId], references: [id])
+  sku            String
+  nombre         String
+  descripcion    String?
+  precio         Float // Este será el Precio FINAL (Costo + 25%)
+  costo          Float        @default(0) // NUEVO: Lo que te cuesta a ti
+
+  stocks          Inventario[] // Relación con el stock
+  ventas          Venta[] // Historial de ventas de este producto
+  comprasDetalle  DetalleCompra[] // Líneas de compra de este producto
+  movimientos     MovimientoInventario[] // Asientos del ledger de stock
+  alertas         Alerta[]
+  recomendaciones Recomendacion[]
+  traslados       Traslado[]
+  createdAt       DateTime               @default(now())
+  updatedAt       DateTime               @updatedAt
+
+  @@unique([organizationId, sku])
+}
+
+model Inventario {
+  id Int @id @default(autoincrement())
+
+  /// Tenant dueno de la fila. Ver docs/FC-B-tenancy.md.
+  organizationId String       @default("")
+  organizacion   Organizacion @relation(fields: [organizationId], references: [id])
+  cantidad       Int          @default(0)
+  sucursalId     Int
+  productoId     Int
+
+  // Bloqueo optimista: se incrementa en cada escritura. Un cliente que envía la
+  // versión que leyó detecta que otro escribió en medio (409) en vez de pisarlo
+  // en silencio. Un contador monótono evita el problema ABA que sí tendría
+  // comparar la cantidad (100 -> 90 por venta -> 100 por recepción).
+  //
+  // ⚠️ TODA escritura sobre `reservada`, `enTransito` o `cuarentena` DEBE
+  // incrementar también `version`. La comprobación de disponible se hace sobre
+  // la fila leída dentro de la transacción y se protege con la versión; si una
+  // reserva cambiara el stock sin tocar el contador, esa comprobación quedaría
+  // obsoleta sin que nadie se enterara.
+  version Int @default(0)
+
+  // ── Estados del stock ──────────────────────────────────────────────────────
+  //
+  // `cantidad` es el stock FÍSICO presente en la sucursal. Los tres campos de
+  // abajo lo reparten sin duplicarlo:
+  //
+  //   reservada   comprometido (pedido, traslado aprobado sin despachar).
+  //               Está físicamente aquí, pero no se puede vender.
+  //   cuarentena  presente pero bloqueado: revisión, daño, calidad, devolución.
+  //   enTransito  unidades que vienen HACIA esta sede y aún no han llegado.
+  //               NO forman parte de `cantidad`: contarlas ahí duplicaría las
+  //               unidades entre origen y destino durante un traslado.
+  //
+  // `disponible` NO se almacena. Se calcula siempre como
+  // `cantidad - reservada - cuarentena`: un cuarto número guardado sería un
+  // cuarto número que puede desincronizarse.
+  //
+  // Los invariantes (todos >= 0, y `reservada + cuarentena <= cantidad`) son
+  // restricciones CHECK en la base, no solo comprobaciones de servicio.
+  reservada  Int @default(0)
+  enTransito Int @default(0)
+  cuarentena Int @default(0)
+
+  sucursal Sucursal @relation(fields: [sucursalId], references: [id])
+  producto Producto @relation(fields: [productoId], references: [id])
+
+  updatedAt DateTime @updatedAt
+
+  // Evita duplicados: Un producto solo aparece una vez por sucursal
+  @@unique([sucursalId, productoId])
+  // El único índice de arriba empieza por `sucursalId`, así que una búsqueda
+  // por `productoId` SOLO no puede usarlo: una B-tree únicamente sirve si el
+  // filtro cubre su primera columna.
+  //
+  // `/api/buscar` pide los stocks de los productos de la página con
+  // `productoId IN (...)`, y eso caía en un Seq Scan de las 225.000 filas para
+  // devolver 750 — el 99,7 % descartado, en cada petición del buscador.
+  @@index([productoId])
+}
+
+// --- LEDGER DE MOVIMIENTOS (R7) ---
+// Asiento inmutable de cada cambio de stock. No se hace UPDATE ni DELETE.
+//
+// Se ancla a productoId + sucursalId, no a Inventario.id, para que el asiento
+// sobreviva si la fila de stock se borra. Guardar cantidadAntes/delta/
+// cantidadDespues hace cada fila autoverificable: si el "antes" de una fila no
+// coincide con el "después" de la anterior, falta un asiento.
+//
+// ⚠️ Es un ledger propio de Repo A (Prisma/public.*). NO está integrado con
+// core.stock_movements de MotorReglas — ver R6 en docs/PROJECT_STATE.md.
+model MovimientoInventario {
+  id Int @id @default(autoincrement())
+
+  /// Tenant dueno de la fila. Ver docs/FC-B-tenancy.md.
+  organizationId  String           @default("")
+  organizacion    Organizacion     @relation(fields: [organizationId], references: [id])
+  productoId      Int
+  sucursalId      Int
+  tipo            TipoMovimiento
+  cantidadAntes   Int
+  delta           Int
+  cantidadDespues Int
+  motivo          String
+  usuarioId       Int? // null cuando lo origina el sistema
+  actor           String // snapshot: email o "system"; sobrevive al borrado del usuario
+  origen          OrigenMovimiento @default(API)
+  createdAt       DateTime         @default(now())
+
+  // ── Vínculo con el documento que originó el movimiento ─────────────────────
+  //
+  // Referencia genérica a propósito: `entidadTipo` dice QUÉ documento (VENTA,
+  // COMPRA, TRASLADO, CONTEO, MERMA, DEVOLUCION…) y `entidadId` cuál. NO es una
+  // relación polimórfica de Prisma, porque Prisma no las tiene y fingirla con
+  // varias FK opcionales llenaría la tabla de columnas nulas.
+  //
+  // La consecuencia hay que asumirla: la base NO garantiza que `entidadId`
+  // exista. Lo valida el servicio que escribe el asiento, que es quien acaba de
+  // crear ese documento en la misma transacción.
+  //
+  // Ambos son nulos en los asientos de apertura del seed, que no vienen de
+  // ningún documento.
+  entidadTipo String?
+  entidadId   Int?
+
+  // Qué campo de `Inventario` movió este asiento.
+  //
+  // Sin esto, un asiento de reserva rompería la reconciliación: `SUM(delta)`
+  // mezclaría movimientos de stock físico con movimientos de compromiso. La
+  // invariante pasa a ser, por celda:
+  //
+  //   SUM(delta WHERE campoAfectado = 'cantidad') == Inventario.cantidad
+  //
+  // Los 392.880 asientos existentes son todos de stock físico, así que el
+  // default los deja correctos sin reescribir ni una fila. Los valores
+  // admitidos se restringen con un CHECK en la migración.
+  campoAfectado String @default("cantidad")
+
+  producto Producto @relation(fields: [productoId], references: [id])
+  sucursal Sucursal @relation(fields: [sucursalId], references: [id])
+  usuario  Usuario? @relation(fields: [usuarioId], references: [id], onDelete: SetNull)
+
+  @@index([sucursalId, productoId, createdAt])
+  @@index([createdAt])
+  @@index([entidadTipo, entidadId])
+}
+
+enum TipoMovimiento {
+  AJUSTE
+  VENTA
+  COMPRA
+
+  // Preparados para los bloques siguientes. El enum se amplía ahora para que la
+  // migración sea una sola y aditiva; los flujos que los usan (reservas,
+  // traslados, devoluciones, mermas y cuarentena) todavía no existen.
+  RESERVA
+  LIBERACION_RESERVA
+  TRASLADO_SALIDA
+  TRASLADO_ENTRADA
+  DEVOLUCION_CLIENTE
+  DEVOLUCION_PROVEEDOR
+  MERMA
+  CUARENTENA
+  LIBERACION_CUARENTENA
+}
+
+enum OrigenMovimiento {
+  API
+  AGENTE
+  SEED
+  SISTEMA
+}
+
+// --- HISTORIAL DE VENTAS ---
+model Venta {
+  id Int @id @default(autoincrement())
+
+  /// Tenant dueno de la fila. Ver docs/FC-B-tenancy.md.
+  organizationId String       @default("")
+  organizacion   Organizacion @relation(fields: [organizationId], references: [id])
+  productoId     Int
+  sucursalId     Int
+  sku            String // snapshot: el historial no cambia si el producto se edita
+  nombre         String // snapshot del nombre al momento de la venta
+  cantidad       Int
+  precioUnitario Float // snapshot del precio unitario al momento de la venta
+
+  // Snapshot del COSTO unitario en el momento de la venta.
+  //
+  // Sin esto, el costo de ventas historico solo podia calcularse con el costo
+  // ACTUAL del producto: cambiar el costo de un articulo reescribia la utilidad
+  // bruta de meses ya cerrados. Es el bloqueo que impedia una cifra financiera
+  // creible.
+  //
+  // Nullable a proposito: las ventas anteriores a esta migracion no tienen de
+  // donde sacarlo y se quedan en null antes que con un dato inventado. Quien
+  // calcule margenes debe tratar el null como "desconocido", no como cero.
+  costoUnitario Float?
+  total         Float
+  createdAt     DateTime @default(now())
+
+  clienteId Int? // CRM: enlace opcional a un cliente
+  origen    OrigenVenta @default(OPERATIVA) // POS vs venta operativa
+
+  producto Producto @relation(fields: [productoId], references: [id])
+  sucursal Sucursal @relation(fields: [sucursalId], references: [id])
+  cliente  Cliente? @relation(fields: [clienteId], references: [id], onDelete: SetNull)
+
+  @@index([createdAt])
+  @@index([clienteId])
+  // Rotación por producto: `ventasPorSucursal` filtra por `productoId IN (...)`
+  // y `createdAt >= ventana`, y agrupa por (productoId, sucursalId).
+  //
+  // Con solo el índice de `createdAt`, el planificador traía TODAS las ventas de
+  // los últimos 30 días —70.580 filas— y descartaba el 99,8 % por producto. Y
+  // eso empeora solo: la ventana crece con el volumen del negocio.
+  //
+  // El orden importa. `sucursalId` NO va en la clave: es clave de agrupación,
+  // no predicado de filtro, y meterlo en medio rompería la contigüidad entre
+  // `productoId` y el rango de `createdAt`. La migración añade `sucursalId` y
+  // `cantidad` como columnas INCLUDE —Prisma no sabe declararlas—, de forma que
+  // el índice cubre la consulta entera y no hace falta visitar la tabla.
+  @@index([productoId, createdAt])
+}
+
+enum OrigenVenta {
+  OPERATIVA
+  POS
+}
+
+// --- CRM (módulo adicional) ---
+enum TipoCliente {
+  MAYORISTA
+  MINORISTA
+  OTRO
+}
+
+model Cliente {
+  id Int @id @default(autoincrement())
+
+  /// Tenant dueno de la fila. Ver docs/FC-B-tenancy.md.
+  organizationId String       @default("")
+  organizacion   Organizacion @relation(fields: [organizationId], references: [id])
+  nombre         String
+  telefono       String?
+  email          String?
+  tipo           TipoCliente  @default(OTRO)
+  notas          String?
+  createdAt      DateTime     @default(now())
+
+  // Sede habitual del cliente: su territorio. Es el único punto donde el CRM
+  // guarda geografía; ciudad y departamento se leen de la sucursal.
+  //
+  // Opcional a propósito: los clientes que ya existían siguen siendo válidos el
+  // instante después de migrar, y un alta desde el CRM puede no saber todavía
+  // dónde compra. `SetNull` sigue el mismo criterio que `Venta.clienteId`:
+  // cerrar una sede no puede borrar clientes, solo dejarlos sin territorio.
+  //
+  // Es la primera y única relación Cliente ↔ Sucursal, así que Prisma no exige
+  // nombrarla. Si algún día se añade una segunda (p. ej. `sucursalOrigenId`),
+  // habrá que nombrar las DOS o la migración fallará.
+  sucursalPreferidaId Int?
+  sucursalPreferida   Sucursal? @relation(fields: [sucursalPreferidaId], references: [id], onDelete: SetNull)
+
+  ventas          Venta[]
+  alertas         Alerta[]
+  recomendaciones Recomendacion[]
+
+  @@index([sucursalPreferidaId])
+}
+
+// --- COMPRAS Y PROVEEDORES (MÓD 05) ---
+enum EstadoCompra {
+  PENDIENTE
+  RECIBIDA
+  CANCELADA
+}
+
+model Proveedor {
+  id Int @id @default(autoincrement())
+
+  /// Tenant dueno de la fila. Ver docs/FC-B-tenancy.md.
+  organizationId String       @default("")
+  organizacion   Organizacion @relation(fields: [organizationId], references: [id])
+  nombre         String
+  contacto       String?
+  tipo           String?
+  notas          String?
+  createdAt      DateTime     @default(now())
+
+  ordenes OrdenCompra[]
+}
+
+model OrdenCompra {
+  id Int @id @default(autoincrement())
+
+  /// Tenant dueno de la fila. Ver docs/FC-B-tenancy.md.
+  organizationId String       @default("")
+  organizacion   Organizacion @relation(fields: [organizationId], references: [id])
+  proveedorId    Int
+  sucursalId     Int
+  estado         EstadoCompra @default(PENDIENTE)
+  total          Float        @default(0)
+  createdAt      DateTime     @default(now())
+  recibidaEn     DateTime?
+
+  proveedor Proveedor       @relation(fields: [proveedorId], references: [id])
+  sucursal  Sucursal        @relation(fields: [sucursalId], references: [id])
+  detalles  DetalleCompra[]
+
+  recomendaciones Recomendacion[]
+
+  @@index([proveedorId])
+  @@index([sucursalId])
+  @@index([createdAt])
+}
+
+model DetalleCompra {
+  id Int @id @default(autoincrement())
+
+  /// Tenant dueno de la fila. Ver docs/FC-B-tenancy.md.
+  organizationId String       @default("")
+  organizacion   Organizacion @relation(fields: [organizationId], references: [id])
+  ordenCompraId  Int
+  productoId     Int
+  cantidad       Int
+  costoUnitario  Float
+
+  orden    OrdenCompra @relation(fields: [ordenCompraId], references: [id], onDelete: Cascade)
+  producto Producto    @relation(fields: [productoId], references: [id])
+
+  @@index([ordenCompraId])
+}
+
+// --- MÉTRICAS DEVA ---
+model CIMetrics {
+  id Int @id @default(autoincrement())
+
+  /// Tenant dueno de la fila. Ver docs/FC-B-tenancy.md.
+  organizationId String       @default("")
+  organizacion   Organizacion @relation(fields: [organizationId], references: [id])
+  buildTime      Float
+  deploySuccess  Boolean
+  fecha          DateTime     @default(now())
+  entorno        String // "Staging" o "Producción"
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// CENTRO DE ALERTAS Y RECOMENDACIONES (Bloque 1B)
+//
+// Esta capa DETECTA y EXPLICA; no ejecuta nada. Ninguna alerta ni
+// recomendacion mueve stock: solo describen un problema y proponen una accion
+// para que una persona autorizada decida. La ejecucion es el Bloque 1C.
+//
+// Por que se PERSISTEN y no se calculan al vuelo: una alerta tiene estado
+// ("la estoy atendiendo", "la descarte"), y un estado no se puede sostener
+// sobre una fila recalculada en cada consulta. Ademas permite medir cuanto se
+// tarda en atender cada cosa.
+// ═══════════════════════════════════════════════════════════════════════════
+
+enum TipoAlerta {
+  STOCK_CRITICO
+  STOCK_AGOTADO
+  STOCK_EXCESIVO
+  VENTAS_EN_CAIDA
+  MARGEN_BAJO
+  CLIENTE_INACTIVO
+  RESERVA_ESTANCADA
+  CUARENTENA_PROLONGADA
+}
+
+enum SeveridadAlerta {
+  CRITICA
+  ALTA
+  MEDIA
+  BAJA
+}
+
+enum EstadoAlerta {
+  NUEVA
+  EN_PROCESO
+  RESUELTA
+  DESCARTADA
+
+  // El problema que la originó dejó de existir y nadie tuvo que hacer nada.
+  //
+  // No es RESUELTA: eso afirma que alguien la arregló, y aquí no consta que
+  // nadie interviniera. La celda volvió a tener stock, el cliente volvió a
+  // comprar o la reserva se liberó por su cuenta. Distinguirlo importa para
+  // medir después cuántas alertas se atendieron de verdad y cuántas se
+  // apagaron solas.
+  NO_APLICA
+}
+
+model Alerta {
+  id Int @id @default(autoincrement())
+
+  /// Tenant dueno de la fila. Ver docs/FC-B-tenancy.md.
+  organizationId String       @default("")
+  organizacion   Organizacion @relation(fields: [organizationId], references: [id])
+
+  /// Huella determinista del problema: tipo + entidades implicadas.
+  ///
+  /// Es la pieza que evita que cada pasada del detector duplique todo. Al
+  /// volver a detectar el mismo problema se ACTUALIZAN las cifras de la fila
+  /// existente y se conserva su estado, en vez de crear una alerta nueva que
+  /// haria perder el "ya la estoy atendiendo".
+  clave String
+
+  tipo      TipoAlerta
+  severidad SeveridadAlerta
+  estado    EstadoAlerta    @default(NUEVA)
+
+  /// A que apunta la alerta. Nulos segun el tipo: una de stock lleva producto y
+  /// sucursal; una de cliente inactivo lleva cliente y ninguna de las otras dos.
+  productoId Int?
+  sucursalId Int?
+  clienteId  Int?
+
+  /// Explicacion en lenguaje natural, con las cifras dentro. Se guarda redactada
+  /// y no se compone en la interfaz: asi el texto que vio quien decidio queda
+  /// registrado tal cual, aunque los datos cambien despues.
+  causaRaiz      String
+  accionSugerida String
+
+  /// Pesos en moneda local. Siempre >= 0 (restriccion CHECK): es una magnitud de
+  /// perdida o de capital comprometido, no un saldo con signo.
+  impactoEstimado   Float @default(0)
+  unidadesAfectadas Int   @default(0)
+
+  /// Los numeros crudos con los que se calculo, para poder auditar la alerta sin
+  /// tener que reconstruirla. Json y no columnas porque cada tipo de regla
+  /// sustenta su conclusion con datos distintos.
+  evidencia Json
+
+  fechaDeteccion DateTime  @default(now())
+  actualizadaEn  DateTime  @updatedAt
+  resueltaEn     DateTime?
+  notas          String?
+
+  producto Producto? @relation(fields: [productoId], references: [id], onDelete: Cascade)
+  sucursal Sucursal? @relation(fields: [sucursalId], references: [id], onDelete: Cascade)
+  cliente  Cliente?  @relation(fields: [clienteId], references: [id], onDelete: Cascade)
+
+  recomendaciones Recomendacion[]
+
+  @@unique([organizationId, clave])
+  @@index([estado, severidad])
+  @@index([sucursalId, estado])
+  @@index([tipo, estado])
+}
+
+enum TipoRecomendacion {
+  TRASLADO
+  REPOSICION
+  REVISION_PRECIO
+  LIQUIDAR_STOCK
+  REACTIVAR_CLIENTE
+  LIBERAR_RESERVA
+  RESOLVER_CUARENTENA
+}
+
+enum EstadoRecomendacion {
+  NUEVA
+  EN_PROCESO
+  APLICADA
+  DESCARTADA
+
+  // Se intento ejecutar y no se pudo.
+  //
+  // No es DESCARTADA: esa dice que la accion no se va a hacer. FALLIDA dice que
+  // se intento y algo lo impidio, que es informacion operativa distinta —la
+  // primera no pide que nadie mire, la segunda si—. El motivo concreto queda en
+  // `evidencia.ejecucion`.
+  FALLIDA
+}
+
+enum ConfianzaRecomendacion {
+  ALTA
+  MEDIA
+  BAJA
+}
+
+model Recomendacion {
+  id Int @id @default(autoincrement())
+
+  /// Tenant dueno de la fila. Ver docs/FC-B-tenancy.md.
+  organizationId String       @default("")
+  organizacion   Organizacion @relation(fields: [organizationId], references: [id])
+
+  /// Misma funcion que en Alerta: identidad estable del consejo.
+  clave String
+
+  tipo   TipoRecomendacion
+  estado EstadoRecomendacion @default(NUEVA)
+
+  /// Puesto en el tablero del dia, 1 = lo primero que hay que mirar. Se
+  /// recalcula en cada pasada; `puntuacion` es el numero del que sale.
+  prioridad  Int
+  puntuacion Float
+
+  productoId        Int?
+  /// En un traslado, de donde sale y a donde va. En el resto, `sucursalDestinoId`
+  /// es la sede afectada y el origen queda nulo.
+  sucursalOrigenId  Int?
+  sucursalDestinoId Int?
+  clienteId         Int?
+  cantidadSugerida  Int?
+
+  /// Las cuatro preguntas que debe responder toda recomendacion para que alguien
+  /// pueda decidir sin volver a los datos.
+  causaRaiz    String
+  accion       String
+  siNoSeActua  String
+  alternativas String
+
+  /// Lo que se GANA al actuar. Es el criterio para ordenar el tablero.
+  impactoEstimado Float @default(0)
+
+  /// Lo que se MUEVE: cantidad x costo de la mercancia.
+  ///
+  /// No es lo mismo que `impactoEstimado`, y confundirlos llevaria a aprobar lo
+  /// que no toca: un traslado puede recuperar poco margen y aun asi mover una
+  /// fortuna en mercancia. Este es el criterio para decidir si hace falta que
+  /// alguien lo autorice.
+  valorEstimado Float @default(0)
+
+  confianza ConfianzaRecomendacion
+
+  evidencia Json
+
+  alertaId Int?
+
+  // Con que documento acabo esta accion, si es que se ejecuto.
+  //
+  // Nulos en la inmensa mayoria: una revision de precio o la reactivacion de un
+  // cliente no producen ningun documento, y toda recomendacion nace sin
+  // ejecutar. Sirven para ir de la accion propuesta a lo que de verdad paso.
+  trasladoId    Int?
+  ordenCompraId Int?
+
+  fechaGeneracion DateTime  @default(now())
+  actualizadaEn   DateTime  @updatedAt
+  aplicadaEn      DateTime?
+
+  alerta          Alerta?      @relation(fields: [alertaId], references: [id], onDelete: SetNull)
+  traslado        Traslado?    @relation(fields: [trasladoId], references: [id], onDelete: SetNull)
+  ordenCompra     OrdenCompra? @relation(fields: [ordenCompraId], references: [id], onDelete: SetNull)
+  producto        Producto?    @relation(fields: [productoId], references: [id], onDelete: Cascade)
+  sucursalOrigen  Sucursal?    @relation("RecomendacionOrigen", fields: [sucursalOrigenId], references: [id], onDelete: Cascade)
+  sucursalDestino Sucursal?    @relation("RecomendacionDestino", fields: [sucursalDestinoId], references: [id], onDelete: Cascade)
+  cliente         Cliente?     @relation(fields: [clienteId], references: [id], onDelete: Cascade)
+
+  @@unique([organizationId, clave])
+  @@index([estado, prioridad])
+  @@index([sucursalDestinoId, estado])
+  @@index([trasladoId])
+  @@index([ordenCompraId])
+  @@index([valorEstimado])
+  @@index([tipo, estado])
+}
+
+// ── TRASLADOS ENTRE SEDES (Bloque 1C) ────────────────────────────────────────
+
+/// Documento que agrupa las dos escrituras de un traslado.
+///
+/// Las unidades las mueve `Inventario` y las registra el ledger; esta tabla es
+/// la cabecera que dice que la salida de una sede y la entrada en otra son la
+/// MISMA operacion. Sin ella serian dos hechos sueltos que solo la casualidad
+/// de la marca de tiempo relacionaria.
+///
+/// Los dos asientos apuntan aqui por `entidadTipo = 'TRASLADO'` y `entidadId`,
+/// que existen desde el Bloque 1A para exactamente esto. Por eso
+/// `MovimientoInventario` NO lleva una columna `trasladoId`: seria una segunda
+/// forma de decir lo mismo, y dos formas se desincronizan.
+model Traslado {
+  id Int @id @default(autoincrement())
+
+  /// Tenant dueno de la fila. Ver docs/FC-B-tenancy.md.
+  organizationId String       @default("")
+  organizacion   Organizacion @relation(fields: [organizationId], references: [id])
+
+  /// PENDIENTE | PENDIENTE_APROBACION | EN_PROGRESO | COMPLETADO | FALLIDO.
+  ///
+  /// Texto con CHECK en la migracion, no un enum: hoy un traslado es
+  /// instantaneo, pero cuando haya transito real entre ciudades haran falta
+  /// estados nuevos, y un CHECK se cambia con un ALTER.
+  estado String @default("PENDIENTE")
+
+  sucursalOrigenId  Int
+  sucursalDestinoId Int
+  productoId        Int
+  cantidad          Int
+
+  /// Valor en pesos de la mercancia que mueve: cantidad x costo del producto.
+  ///
+  /// Snapshot, no calculo al vuelo: el costo del catalogo cambia, y
+  /// recalcularlo manana daria otra cifra que ya no cuadraria con lo que se
+  /// aprobo. Mismo motivo que `Venta.costoUnitario` desde el Bloque 1A.
+  valorEstimado Float @default(0)
+
+  /// Si esta esperando que una persona lo autorice.
+  ///
+  /// Por encima de cierto valor la decision deja de ser operativa y pasa a ser
+  /// de negocio. Estos traslados se crean en PENDIENTE_APROBACION y no mueven
+  /// ni una unidad hasta que alguien firma.
+  requiereAprobacion Boolean @default(false)
+
+  /// Por que fallo, cuando fallo. Un FALLIDO sin motivo no se puede diagnosticar.
+  motivo String?
+  /// Quien lo origino. Snapshot de texto, como en el ledger.
+  actor  String  @default("sistema")
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // RESTRICT y no Cascade: un traslado es la prueba de que unas unidades se
+  // movieron. Borrar una sede o un producto no puede llevarsela por delante.
+  sucursalOrigen  Sucursal @relation("TrasladoOrigen", fields: [sucursalOrigenId], references: [id])
+  sucursalDestino Sucursal @relation("TrasladoDestino", fields: [sucursalDestinoId], references: [id])
+  producto        Producto @relation(fields: [productoId], references: [id])
+
+  recomendaciones Recomendacion[]
+  // El indice de `requiereAprobacion` es PARCIAL (solo las que esperan firma) y
+  // se declara en la migracion: Prisma no sabe expresar un indice con WHERE.
+
+  @@index([sucursalOrigenId])
+  @@index([sucursalDestinoId])
+  @@index([productoId])
+  @@index([estado])
+  @@index([createdAt])
+}
+
+// ── AUDITORIA DE EJECUCIONES AUTOMATICAS (Bloque 1D) ─────────────────────────
+
+/// Quien lanzo una corrida automatica, cuando, en que modo y con que resultado.
+///
+/// El ledger dice QUE le paso a cada unidad. Esto dice QUIEN lo pidio y como
+/// acabo la corrida entera. Son preguntas distintas y por eso son tablas
+/// distintas.
+///
+/// No se borra al recargar el dataset: no entra en `ORDEN_BORRADO` de los
+/// seeds. Un registro de auditoria que desaparece cuando se vuelven a sembrar
+/// los datos es lo contrario de un registro de auditoria.
+model AuditoriaEjecucion {
+  id Int @id @default(autoincrement())
+
+  /// Tenant dueno de la fila. Ver docs/FC-B-tenancy.md.
+  organizationId String       @default("")
+  organizacion   Organizacion @relation(fields: [organizationId], references: [id])
+
+  /// La referencia viva. Se pone a NULL si se borra la cuenta.
+  actorId    Int?
+  /// El snapshot que sobrevive a ese borrado, y que tambien identifica al
+  /// propio sistema en las corridas programadas, sin inventar un usuario
+  /// ficticio en la tabla de cuentas.
+  actorEmail String
+
+  fechaInicio DateTime  @default(now())
+  /// Nula mientras la corrida esta en curso. Si un proceso muere a mitad, la
+  /// fila abierta ES la senal de que algo quedo sin terminar.
+  fechaFin    DateTime?
+
+  /// SIMULACION | REAL. Una simulacion tambien es una consulta que alguien
+  /// hizo, y saber quien estuvo probando que antes de una ejecucion real es el
+  /// contexto que hace falta cuando algo sale mal.
+  modo String
+
+  trasladosEjecutados Int @default(0)
+  trasladosFallidos   Int @default(0)
+  ordenesCreadas      Int @default(0)
+  ordenesFallidas     Int @default(0)
+
+  /// Valor en pesos de lo movido. Es lo que se compara contra los limites.
+  valorTotalMovido Float @default(0)
+
+  /// EXITOSO | PARCIAL | FALLIDO.
+  estado String  @default("EXITOSO")
+  /// El mensaje del fallo, cuando lo hubo.
+  error  String?
+
+  /// Hilo de la peticion humana que origino la corrida, cuando vino de fuera.
+  ///
+  /// Opcional porque las corridas internas -las que lanza el propio Agente- no
+  /// tienen una peticion externa detras, y las filas anteriores a FC-C2 tampoco.
+  /// Un NOT NULL habria obligado a inventarle un valor a lo que ya existe.
+  correlationId String?
+
+  usuario Usuario? @relation(fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([actorId])
+  @@index([fechaInicio])
+  @@index([estado])
+  @@index([modo, fechaInicio])
+}
+
+/// Rastro de una consulta atendida por la API interna.
+///
+/// ── Por que una tabla nueva y no reutilizar AuditoriaEjecucion ─────────────
+///
+/// Porque son cosas distintas. `AuditoriaEjecucion` describe una CORRIDA: tiene
+/// traslados ejecutados, ordenes creadas y valor movido, y su fila se abre antes
+/// de empezar y se cierra al terminar. Una consulta no mueve nada y termina en
+/// milisegundos; meterla alli dejaria una fila con diez columnas en cero y
+/// convertiria el historico de corridas en algo que ya no se puede leer.
+///
+/// ── Que NO se guarda aqui, y por que ───────────────────────────────────────
+///
+/// Ni los argumentos completos, ni el resultado, ni una linea del prompt, ni el
+/// secreto de servicio. Lo que se registra es que alguien pregunto algo, cuando,
+/// con que resultado y cuanto tardo. Guardar los argumentos convertiria la
+/// auditoria en una copia del inventario con otro nombre.
+model AuditoriaConsulta {
+  id Int @id @default(autoincrement())
+
+  /// Tenant dueno de la fila. Ver docs/FC-B-tenancy.md.
+  organizationId String       @default("")
+  organizacion   Organizacion @relation(fields: [organizationId], references: [id])
+
+  /// Identidad de quien pregunto, tal y como la afirmo el sistema externo.
+  ///
+  /// No hay FK a Usuario: quien pregunta es una persona de Plataforma y no tiene
+  /// cuenta en este Agente. El uuid es la clave estable; el correo, el snapshot
+  /// legible. Es el mismo reparto que usa AuditoriaEjecucion con actorId y
+  /// actorEmail.
+  actorExternoId String
+  actorEmail     String
+
+  /// Operacion del allowlist. Nunca texto libre.
+  operacion  String
+  /// OK | DENEGADO | ERROR
+  resultado  String
+  /// Codigo HTTP con el que se respondio.
+  codigo     Int
+  duracionMs Int
+
+  /// Hilo de la peticion humana, para cruzar con los registros de Plataforma.
+  correlationId String
+
+  creadaEn DateTime @default(now())
+
+  @@index([correlationId])
+  @@index([organizationId, creadaEn])
+  @@index([actorExternoId])
+}

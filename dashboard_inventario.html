@@ -1,0 +1,2425 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Inventario — Dashboard de Inventario</title>
+<style>
+  :root {
+    --navy: #0d2d4e;
+    --teal: #1D9E75;
+    --teal-light: #E1F5EE;
+    --orange: #D85A30;
+    --orange-light: #FAECE7;
+    --bg: #f4f6f9;
+    --white: #ffffff;
+    --border: rgba(0,0,0,0.08);
+    --text: #1a2332;
+    --muted: #6b7a90;
+    --success: #1D9E75;
+    --danger: #E24B4A;
+    --warning: #EF9F27;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; }
+
+  /* SIDEBAR */
+  .sidebar {
+    position: fixed; left: 0; top: 0; bottom: 0; width: 220px;
+    background: var(--navy); display: flex; flex-direction: column;
+    z-index: 100; padding: 0 0 1rem;
+  }
+  .sidebar-logo {
+    padding: 1.2rem 1rem 1rem;
+    border-bottom: 1px solid rgba(255,255,255,0.08);
+    display: flex; align-items: center; justify-content: center;
+  }
+  .sidebar-logo img { height: 38px; width: auto; object-fit: contain; }
+  .sidebar-label {
+    font-size: 10px; letter-spacing: 1.5px; color: rgba(255,255,255,0.35);
+    padding: 1.2rem 1.25rem 0.4rem; text-transform: uppercase; font-weight: 500;
+  }
+  .nav-item {
+    display: flex; align-items: center; gap: 10px;
+    padding: 0.6rem 1.25rem; font-size: 14px; color: rgba(255,255,255,0.65);
+    cursor: pointer; border-radius: 0; transition: all 0.15s;
+    border-left: 3px solid transparent;
+    user-select: none;
+  }
+  .nav-item:hover { background: rgba(255,255,255,0.06); color: #fff; }
+  .nav-item.active { background: rgba(29,158,117,0.18); color: #fff; border-left-color: var(--teal); font-weight: 500; }
+  .nav-icon { font-size: 16px; width: 20px; text-align: center; }
+  .sidebar-footer { margin-top: auto; padding: 1rem 1.25rem 0; border-top: 1px solid rgba(255,255,255,0.08); }
+  .sidebar-footer p { font-size: 11px; color: rgba(255,255,255,0.3); line-height: 1.4; }
+
+  /* MAIN */
+  .main { margin-left: 220px; min-height: 100vh; }
+  .topbar {
+    background: var(--white); border-bottom: 1px solid var(--border);
+    padding: 0 1.5rem; height: 56px; display: flex; align-items: center;
+    justify-content: space-between; position: sticky; top: 0; z-index: 50;
+  }
+  .topbar-title { font-size: 16px; font-weight: 500; color: var(--text); }
+  .topbar-right { display: flex; align-items: center; gap: 12px; }
+  .status-pill {
+    display: flex; align-items: center; gap: 6px;
+    background: var(--teal-light); color: #085041;
+    padding: 4px 10px; border-radius: 20px; font-size: 12px; font-weight: 500;
+  }
+  .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--teal); }
+  .dot.off { background: var(--danger); }
+  .content { padding: 1.5rem; }
+
+  /* SECTION PAGES */
+  .page { display: none; }
+  .page.active { display: block; }
+  .section-title { font-size: 18px; font-weight: 500; color: var(--text); margin-bottom: 1.25rem; }
+
+  /* METRIC CARDS */
+  .metrics-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 1.5rem; }
+  .metric-card {
+    background: var(--white); border: 1px solid var(--border); border-radius: 12px;
+    padding: 1rem 1.25rem; position: relative; overflow: hidden;
+  }
+  .metric-label { font-size: 12px; color: var(--muted); margin-bottom: 8px; font-weight: 500; text-transform: uppercase; letter-spacing: 0.5px; }
+  .metric-value { font-size: 26px; font-weight: 600; color: var(--text); line-height: 1; }
+  .metric-sub { font-size: 12px; color: var(--muted); margin-top: 6px; }
+  .metric-accent { position: absolute; top: 0; right: 0; width: 4px; height: 100%; border-radius: 0 12px 12px 0; }
+  .accent-teal { background: var(--teal); }
+  .accent-orange { background: var(--orange); }
+  .accent-navy { background: var(--navy); }
+  .accent-warn { background: var(--warning); }
+
+  /* SEARCH BAR */
+  .search-bar {
+    display: flex; gap: 10px; margin-bottom: 1.25rem; flex-wrap: wrap;
+  }
+  .search-bar input, .search-bar select {
+    padding: 8px 14px; border: 1px solid var(--border); border-radius: 8px;
+    font-size: 14px; background: var(--white); color: var(--text); outline: none;
+    transition: border 0.15s;
+  }
+  .search-bar input:focus, .search-bar select:focus { border-color: var(--teal); }
+  .search-bar input { flex: 1; min-width: 200px; }
+  .btn {
+    padding: 8px 18px; border-radius: 8px; font-size: 14px; font-weight: 500;
+    cursor: pointer; border: none; transition: all 0.15s;
+  }
+  .btn-teal { background: var(--teal); color: #fff; }
+  .btn-teal:hover { background: #0F6E56; }
+  .btn-orange { background: var(--orange); color: #fff; }
+  .btn-orange:hover { background: #993C1D; }
+  .btn-outline { background: transparent; color: var(--text); border: 1px solid var(--border); }
+  .btn-outline:hover { background: var(--bg); }
+
+  /* TABLA */
+  .table-wrapper {
+    background: var(--white); border: 1px solid var(--border); border-radius: 12px;
+    overflow: hidden;
+  }
+  .table-header {
+    padding: 0.85rem 1.25rem; border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .table-header-title { font-size: 14px; font-weight: 500; color: var(--text); }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th { padding: 10px 14px; text-align: left; font-size: 11px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px; background: #fafafa; border-bottom: 1px solid var(--border); }
+  td { padding: 11px 14px; border-bottom: 1px solid rgba(0,0,0,0.04); color: var(--text); vertical-align: middle; }
+  tr:last-child td { border-bottom: none; }
+  tr:hover td { background: #f8fafc; }
+  .badge { display: inline-block; padding: 2px 8px; border-radius: 20px; font-size: 11px; font-weight: 500; }
+  .badge-ok { background: var(--teal-light); color: #085041; }
+  .badge-low { background: #FAEEDA; color: #412402; }
+  .badge-out { background: #FCEBEB; color: #501313; }
+  .sku { font-family: monospace; font-size: 11px; color: var(--muted); }
+  .actions { display: flex; gap: 6px; }
+  .icon-btn { padding: 4px 8px; border: 1px solid var(--border); border-radius: 6px; cursor: pointer; font-size: 13px; background: transparent; color: var(--text); }
+  .icon-btn:hover { background: var(--bg); }
+
+  /* VENTA FORM */
+  .form-card {
+    background: var(--white); border: 1px solid var(--border); border-radius: 12px;
+    padding: 1.5rem; max-width: 520px;
+  }
+  .form-group { margin-bottom: 1rem; }
+  .form-label { display: block; font-size: 13px; font-weight: 500; color: var(--muted); margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.5px; }
+  .form-input {
+    width: 100%; padding: 10px 14px; border: 1px solid var(--border);
+    border-radius: 8px; font-size: 14px; color: var(--text); outline: none;
+    transition: border 0.15s;
+  }
+  .form-input:focus { border-color: var(--teal); }
+  .result-box {
+    margin-top: 1rem; padding: 1rem 1.25rem; border-radius: 10px;
+    border: 1px solid; font-size: 14px; display: none;
+  }
+  .result-box.success { background: var(--teal-light); border-color: #9FE1CB; color: #04342C; }
+  .result-box.error { background: #FCEBEB; border-color: #F7C1C1; color: #501313; }
+  .result-box.active { display: block; }
+
+  /* STOCK PAGE */
+  .stock-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; margin-top: 1rem; }
+  .stock-card {
+    background: var(--white); border: 1px solid var(--border); border-radius: 10px;
+    padding: 1rem; display: flex; flex-direction: column; gap: 6px;
+  }
+  .stock-card-name { font-size: 12px; font-weight: 500; color: var(--muted); text-transform: uppercase; }
+  .stock-card-qty { font-size: 22px; font-weight: 600; color: var(--text); }
+  .stock-card-suc { font-size: 11px; color: var(--muted); }
+  .stock-bar { height: 4px; border-radius: 2px; background: #eee; margin-top: 4px; }
+  .stock-bar-fill { height: 100%; border-radius: 2px; }
+
+  /* PAGINATION */
+  .pagination { display: flex; align-items: center; gap: 8px; margin-top: 1rem; justify-content: flex-end; }
+  .page-btn { padding: 6px 12px; border: 1px solid var(--border); border-radius: 6px; cursor: pointer; font-size: 13px; background: var(--white); color: var(--text); }
+  .page-btn:hover { background: var(--bg); }
+  .page-btn.active { background: var(--teal); color: #fff; border-color: var(--teal); }
+  .page-info { font-size: 12px; color: var(--muted); }
+
+  /* TOAST */
+  .toast {
+    position: fixed; bottom: 1.5rem; right: 1.5rem;
+    background: var(--navy); color: #fff; padding: 12px 18px;
+    border-radius: 10px; font-size: 13px; z-index: 999;
+    transform: translateY(80px); opacity: 0; transition: all 0.3s;
+    max-width: 300px;
+  }
+  .toast.show { transform: translateY(0); opacity: 1; }
+
+  /* MODAL */
+  .modal-overlay { position: fixed; inset: 0; background: rgba(13,45,78,0.55); display: none; align-items: center; justify-content: center; z-index: 1000; padding: 1rem; }
+  .modal-overlay.show { display: flex; }
+  .modal-box { background: var(--white); border-radius: 14px; max-width: 560px; width: 100%; max-height: 85vh; overflow-y: auto; box-shadow: 0 24px 60px rgba(0,0,0,0.25); }
+  .modal-head { display: flex; align-items: center; justify-content: space-between; padding: 1rem 1.25rem; border-bottom: 1px solid var(--border); font-size: 15px; font-weight: 600; color: var(--text); }
+  .modal-close { background: transparent; border: none; font-size: 22px; line-height: 1; cursor: pointer; color: var(--muted); }
+  .modal-body { padding: 1.1rem 1.25rem 1.4rem; font-size: 13px; line-height: 1.6; }
+  .modal-body h4 { font-size: 12px; text-transform: uppercase; letter-spacing: 0.5px; color: var(--navy); margin: 1rem 0 0.35rem; }
+  .modal-body p { color: var(--muted); margin-bottom: 0.4rem; }
+  .modal-body ul { margin: 0.2rem 0 0.5rem 1.1rem; color: var(--muted); }
+  .modal-body li { margin-bottom: 0.2rem; }
+
+  /* LOADER */
+  .loader { display: inline-block; width: 16px; height: 16px; border: 2px solid rgba(255,255,255,0.3); border-top-color: #fff; border-radius: 50%; animation: spin 0.7s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* SELECTOR GLOBAL DE SUCURSAL (barra superior) */
+  .suc-global {
+    padding: 6px 12px; border: 1px solid var(--border); border-radius: 8px;
+    font-size: 13px; background: #fff; color: var(--navy); outline: none;
+    max-width: 260px; cursor: pointer;
+  }
+  .suc-global:focus { border-color: var(--teal); }
+
+  /* ALERTAS OPERATIVAS */
+  .alertas-sede { font-size: 12px; color: var(--muted); }
+  .kpi-alerta { padding: 0.9rem 1rem; border: 1px solid var(--border); border-radius: 10px; background: #fff; }
+  .kpi-alerta .kpi-label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px; color: var(--muted); }
+  .kpi-alerta .kpi-valor { font-size: 26px; font-weight: 600; color: var(--navy); margin-top: 2px; }
+  .kpi-alerta .kpi-sub { font-size: 11px; color: var(--muted); margin-top: 2px; line-height: 1.35; }
+  .kpi-alerta.agotado { border-left: 3px solid #A32D2D; }
+  .kpi-alerta.critico { border-left: 3px solid #C8791F; }
+  .kpi-alerta.exceso  { border-left: 3px solid #4A6FA5; }
+  .nota-humana { font-size: 11px; color: var(--muted); padding: 0.6rem 1.25rem 0; margin: 0; }
+
+  /* AVISO GLOBAL: dos formas, y la de sesión NO parece un error */
+  .aviso-global {
+    display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+    margin: 12px; padding: 10px 14px; border-radius: 8px; font-size: 13px;
+  }
+  .aviso-global button {
+    border: 0; border-radius: 6px; padding: 6px 14px; font-size: 12px;
+    font-weight: 500; cursor: pointer; color: #fff; background: var(--navy);
+  }
+  .aviso-global button:hover { opacity: 0.9; }
+  /* Falta de sesión: neutra. Es una invitación, no una avería. */
+  .aviso-global.aviso-sesion {
+    background: #eef2f6; border: 1px solid #d6dee6; color: var(--navy);
+  }
+  .aviso-global.aviso-sesion button { background: var(--teal); }
+  /* Servicio caído: esto sí es rojo, y aquí el rojo está justificado. */
+  .aviso-global.aviso-servicio {
+    background: #fbeceb; border: 1px solid #f0cfcc; color: #8f2f28;
+  }
+  .aviso-global.aviso-servicio button { background: #A32D2D; }
+
+  /* Aviso discreto de un panel: dentro del panel, nunca arriba */
+  .aviso-panel { font-size: 11px; color: var(--muted); padding: 0.5rem 1.25rem 0; margin: 0; }
+
+  /* PUENTE AL ANÁLISIS CON IA */
+  .ia-barra {
+    display: flex; align-items: center; gap: 14px; flex-wrap: wrap;
+    padding: 1rem 1.25rem; border-top: 1px solid var(--border);
+    background: #fbfcfc;
+  }
+  .ia-texto p { margin: 0; font-size: 12px; color: var(--navy); }
+  .ia-texto .ia-alcance { font-size: 11px; color: var(--muted); margin-top: 2px; }
+  .paginacion-honesta { font-size: 12px; color: var(--muted); padding: 0.5rem 1.25rem; margin: 0; }
+
+  /* EMPTY STATE */
+  .empty { text-align: center; padding: 3rem 1rem; color: var(--muted); }
+  .empty-icon { font-size: 36px; margin-bottom: 0.75rem; }
+  .empty p { font-size: 14px; }
+</style>
+</head>
+<body>
+<!--
+  AVISO GLOBAL, con dos formas y un solo sitio.
+
+  Antes era una franja rosada con un unico mensaje, que culpaba a la API de no
+  responder, y se encendia ante cualquier fallo, incluido el 401 de abrir sin
+  sesion. La API respondia perfectamente: 200 en salud y 401 correcto en las
+  rutas protegidas. El aviso mandaba a depurar la red cuando lo que faltaba era
+  entrar. El texto antiguo no se reproduce aqui a proposito: una prueba afirma
+  que ya no aparece en este archivo, y citarlo en un comentario la haria fallar
+  con razon.
+
+  Ahora hay dos formas y se distinguen por color y por accion:
+
+    · 'sesion'   neutra, con un boton que lleva al login. No es un error.
+    · 'servicio' roja, con reintento. Esto si es un fallo.
+
+  Un fallo de UN panel NO llega aqui: se queda en su panel.
+-->
+<div id="sucursales-aviso" class="aviso-global" style="display:none;">
+  <span id="aviso-texto"></span>
+  <button type="button" id="aviso-accion" style="display:none;"></button>
+</div>
+
+<!-- SIDEBAR -->
+<aside class="sidebar">
+  <div class="sidebar-logo">
+    <img src="data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/4gHYSUNDX1BST0ZJTEUAAQEAAAHIAAAAAAQwAABtbnRyUkdCIFhZWiAH4AABAAEAAAAAAABhY3NwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAA9tYAAQAAAADTLQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAlkZXNjAAAA8AAAACRyWFlaAAABFAAAABRnWFlaAAABKAAAABRiWFlaAAABPAAAABR3dHB0AAABUAAAABRyVFJDAAABZAAAAChnVFJDAAABZAAAAChiVFJDAAABZAAAAChjcHJ0AAABjAAAADxtbHVjAAAAAAAAAAEAAAAMZW5VUwAAAAgAAAAcAHMAUgBHAEJYWVogAAAAAAAAb6IAADj1AAADkFhZWiAAAAAAAABimQAAt4UAABjaWFlaIAAAAAAAACSgAAAPhAAAts9YWVogAAAAAAAA9tYAAQAAAADTLXBhcmEAAAAAAAQAAAACZmYAAPKnAAANWQAAE9AAAApbAAAAAAAAAABtbHVjAAAAAAAAAAEAAAAMZW5VUwAAACAAAAAcAEcAbwBvAGcAbABlACAASQBuAGMALgAgADIAMAAxADb/2wBDAAMCAgICAgMCAgIDAwMDBAYEBAQEBAgGBgUGCQgKCgkICQkKDA8MCgsOCwkJDRENDg8QEBEQCgwSExIQEw8QEBD/2wBDAQMDAwQDBAgEBAgQCwkLEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBD/wAARCAQ4BDgDASIAAhEBAxEB/8QAHgABAAMAAgMBAQAAAAAAAAAAAAcICQUGAwQKAQL/xABgEAEAAQMCAwMECgkOCwcCBwAAAQIDBAUGBwgREiExCRNBURQiMjhXYXF1gbQVGTdCUnJ2kdQWGCM2YnOVlqays7XB0xckM0NUVoKTodHSNFNYkpSipHSjJURjg7Hw8f/EABwBAQACAwEBAQAAAAAAAAAAAAAFBgMEBwIIAf/EAEQRAQABAwIBBgsFBgYCAgMAAAABAgMEBREhBhIxQVFxBxMzNGGBkaGxwdEUFSIyUjVyc7LC8CM2QpLh8RdTVGKC0tP/2gAMAwEAAhEDEQA/AKNAOiufgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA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OVdyqudcn1dQA2WsAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA//2Q==" alt="Inventario" />
+  </div>
+
+  <div class="sidebar-label">Inventario</div>
+  <div class="nav-item active" onclick="showPage('dashboard')">
+    <span class="nav-icon">&#9632;</span> Dashboard
+  </div>
+  <div class="nav-item" onclick="showPage('ventas')">
+    <span class="nav-icon">&#128200;</span> Ventas
+  </div>
+  <div class="nav-item" onclick="showPage('clientes')">
+    <span class="nav-icon">&#128100;</span> Clientes
+  </div>
+  <div class="nav-item" onclick="showPage('pos')">
+    <span class="nav-icon">&#129534;</span> POS
+  </div>
+  <div class="nav-item" onclick="showPage('compras')">
+    <span class="nav-icon">&#128229;</span> Compras
+  </div>
+  <div class="nav-item" onclick="showPage('reportes')">
+    <span class="nav-icon">&#128200;</span> Reportes
+  </div>
+  <!--
+    Asistente LOCAL de este repositorio, no el Agente de Inventarios comercial.
+    Habla con /api/agente y con el modelo local; es gratis y no sale a la red,
+    asi que sigue sirviendo para desarrollar. Se renombra para que nadie lo
+    confunda con el comercial, que corre en otro servicio y se factura.
+  -->
+  <div class="nav-item" onclick="showPage('agente')">
+    <span class="nav-icon">&#129302;</span> Asistente local (desarrollo)
+  </div>
+  <div class="nav-item" onclick="showPage('buscar')">
+    <span class="nav-icon">&#128269;</span> Buscar productos
+  </div>
+  <div class="nav-item" onclick="showPage('stock')">
+    <span class="nav-icon">&#128202;</span> Ver stock
+  </div>
+  <div class="nav-item" onclick="showPage('vender')">
+    <span class="nav-icon">&#128722;</span> Registrar venta
+  </div>
+  <div class="nav-item" onclick="showPage('ajustar')">
+    <span class="nav-icon">&#9881;</span> Ajustar stock
+  </div>
+
+  <div class="sidebar-label">Sistema</div>
+  <div class="nav-item" onclick="showPage('usuarios')">
+    <span class="nav-icon">&#128273;</span> Usuarios y roles
+  </div>
+  <div class="nav-item" onclick="checkHealth()">
+    <span class="nav-icon">&#10003;</span> Estado del sistema
+  </div>
+
+  <div class="sidebar-footer">
+    <p id="footer-brand">Inventario Inventario &mdash; Demo</p>
+    <p style="margin-top:6px; font-size:10px; line-height:1.4;">Control de inventario y stock por sucursal. No reemplaza contabilidad ni facturación.</p>
+    <button onclick="openTerms()" style="margin-top:8px; background:transparent; border:1px solid rgba(255,255,255,0.2); color:rgba(255,255,255,0.55); font-size:10px; padding:3px 9px; border-radius:6px; cursor:pointer;">Términos de uso</button>
+  </div>
+</aside>
+
+<!-- MAIN -->
+<main class="main">
+  <!-- TOPBAR -->
+  <div class="topbar">
+    <span class="topbar-title" id="topbar-title">Dashboard</span>
+    <div class="topbar-right">
+      <!--
+        Selector GLOBAL de sucursal. El `value` es el id interno y no sale de
+        esta pagina; el codigo de negocio viaja aparte, en `data-codigo`, que es
+        lo unico que tiene sentido ensenar o pasar a otro servicio.
+      -->
+      <select class="suc-global" id="suc-global" onchange="cambiarSucursalGlobal()"
+              aria-label="Sucursal seleccionada">
+        <option value="">Seleccione una sucursal</option>
+      </select>
+      <div class="status-pill" id="api-status">
+        <span class="dot off" id="status-dot"></span>
+        <span id="status-text">Conectando...</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="content">
+
+    <!-- DASHBOARD PAGE -->
+    <div class="page active" id="page-dashboard">
+      <div class="metrics-grid">
+        <div class="metric-card">
+          <div class="metric-accent accent-teal"></div>
+          <div class="metric-label">Total productos</div>
+          <div class="metric-value" id="m-total">—</div>
+          <div class="metric-sub">en catálogo</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-accent accent-navy"></div>
+          <div class="metric-label">Sucursales</div>
+          <div class="metric-value" id="m-sucursales">—</div>
+          <div class="metric-sub">red completa</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-accent accent-orange"></div>
+          <div class="metric-label">Ventas hoy</div>
+          <div class="metric-value" id="m-ventas-hoy">—</div>
+          <div class="metric-sub">operaciones</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-accent accent-warn"></div>
+          <div class="metric-label">Monto hoy</div>
+          <div class="metric-value" id="m-monto-hoy">—</div>
+          <div class="metric-sub">total vendido</div>
+        </div>
+      </div>
+      <!--
+        Por qué estos cuatro indicadores necesitan su propia línea: cuando su
+        carga falla se quedan en "—", y un guión sin explicación parece que la
+        pantalla está a medio hacer. Aquí se dice por qué, sin subir a la franja
+        global: es un panel, no el sistema.
+      -->
+      <p class="aviso-panel" id="metrics-aviso" style="display:none;"></p>
+
+      <!--
+        ════════════════════════════════════════════════════════════════════
+        ALERTAS OPERATIVAS POR SUCURSAL
+        ════════════════════════════════════════════════════════════════════
+
+        Estos son los MISMOS datos que consulta el Agente de Inventarios. Antes
+        no se veian en ninguna pantalla: el cliente miraba un tablero sin una
+        sola alerta y despues el Agente le hablaba de decenas de agotados. Ese
+        salto es lo que esta seccion cierra.
+
+        Los tres contadores salen de `countsByType`, que el servidor calcula
+        sobre el CONJUNTO. No se cuentan las filas visibles: con un tope de 20
+        por pagina, contar lo visible fue exactamente el defecto que dijo "hay
+        20 alertas" habiendo 66.
+      -->
+      <div class="table-wrapper" id="alertas-bloque">
+        <div class="table-header">
+          <span class="table-header-title">Alertas operativas por sucursal</span>
+          <span class="alertas-sede" id="alertas-sede"></span>
+        </div>
+
+        <div id="alertas-neutral" style="padding:1.6rem 1.25rem; color:var(--muted); font-size:13px;">
+          Selecciona una sucursal para ver alertas operativas.
+        </div>
+
+        <div id="alertas-error" style="display:none; padding:1.6rem 1.25rem; color:#b4544c; font-size:13px;"></div>
+
+        <div id="alertas-cuerpo" style="display:none;">
+          <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(190px,1fr)); gap:12px; padding:1.1rem 1.25rem 0;">
+            <div class="kpi-alerta agotado">
+              <div class="kpi-label">Stock agotado</div>
+              <div class="kpi-valor" id="kpi-agotado">—</div>
+              <div class="kpi-sub" id="kpi-agotado-imp"></div>
+            </div>
+            <div class="kpi-alerta critico">
+              <div class="kpi-label">Stock crítico</div>
+              <div class="kpi-valor" id="kpi-critico">—</div>
+              <div class="kpi-sub" id="kpi-critico-imp"></div>
+            </div>
+            <div class="kpi-alerta exceso">
+              <div class="kpi-label">Stock excesivo</div>
+              <div class="kpi-valor" id="kpi-exceso">—</div>
+              <div class="kpi-sub" id="kpi-exceso-imp"></div>
+            </div>
+          </div>
+
+          <p class="nota-humana">Datos operativos por sucursal. Las recomendaciones requieren revisión humana.</p>
+
+          <div class="table-header" style="margin-top:1rem; border-top:1px solid var(--border);">
+            <span class="table-header-title">Agotados y riesgo de quiebre</span>
+          </div>
+          <p class="paginacion-honesta" id="quiebre-paginacion"></p>
+          <table>
+            <thead>
+              <tr>
+                <th>Tipo</th><th>Severidad</th><th>Estado</th><th>Causa</th>
+                <th>Unidades</th><th>Impacto</th><th>Acción sugerida</th>
+              </tr>
+            </thead>
+            <tbody id="quiebre-body"></tbody>
+          </table>
+        </div>
+
+        <!--
+          El puente al análisis con IA. Siempre visible, incluso sin sucursal
+          elegida: una pregunta general es legítima y bloquear el botón no
+          ayudaría a nadie.
+        -->
+        <div class="ia-barra">
+          <button class="btn btn-teal" onclick="analizarConIA()">Analizar con IA</button>
+          <div class="ia-texto">
+            <p>Abre el análisis de inventario con la sucursal seleccionada.</p>
+            <p class="ia-alcance">Analiza datos y propone acciones para revisión humana; no ejecuta movimientos.</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Quick search on dashboard -->
+      <div class="table-wrapper">
+        <div class="table-header">
+          <span class="table-header-title">Búsqueda rápida de productos</span>
+          <button class="btn btn-teal" onclick="showPage('buscar')">Ver todos</button>
+        </div>
+        <div style="padding:1rem 1.25rem; border-bottom: 1px solid var(--border); display:flex; gap:10px;">
+          <input type="text" id="dash-search" placeholder="Buscar producto..." style="flex:1; padding:8px 14px; border:1px solid var(--border); border-radius:8px; font-size:14px; outline:none;" onkeydown="if(event.key==='Enter')dashSearch()">
+          <button class="btn btn-teal" onclick="dashSearch()">Buscar</button>
+        </div>
+        <table>
+          <thead>
+            <tr>
+              <th>SKU</th><th>Nombre</th><th>Costo</th><th>Precio</th><th>Stock total</th><th>Estado</th>
+            </tr>
+          </thead>
+          <tbody id="dash-tbody">
+            <tr><td colspan="6" style="text-align:center; padding:2rem; color:var(--muted); font-size:13px;">Escribe algo para buscar productos</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- BUSCAR PAGE -->
+    <div class="page" id="page-buscar">
+      <div class="section-title">Buscar productos</div>
+      <div class="search-bar">
+        <input type="text" id="search-input" placeholder="Nombre del producto..." onkeydown="if(event.key==='Enter')buscarProductos(1)">
+        <select id="search-suc">
+          <option value="">Todas las sucursales</option>
+
+        </select>
+        <select id="search-limit">
+          <option value="10">10 por página</option>
+          <option value="20">20 por página</option>
+          <option value="50">50 por página</option>
+        </select>
+        <button class="btn btn-teal" onclick="buscarProductos(1)">Buscar</button>
+      </div>
+
+      <div class="table-wrapper">
+        <div class="table-header">
+          <span class="table-header-title" id="search-count">Resultados</span>
+        </div>
+        <table>
+          <thead>
+            <tr><th>SKU</th><th>Nombre</th><th>Costo</th><th>Precio venta</th><th>Margen</th><th>Sucursales c/ stock</th><th>Acciones</th></tr>
+          </thead>
+          <tbody id="search-tbody">
+            <tr><td colspan="7" style="text-align:center; padding:2rem; color:var(--muted);">Realiza una búsqueda para ver productos</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="pagination" id="search-pagination"></div>
+    </div>
+
+    <!-- STOCK PAGE -->
+    <div class="page" id="page-stock">
+      <div class="section-title">Ver stock por SKU</div>
+      <div class="search-bar">
+        <input type="text" id="stock-sku-input" placeholder="Ej: PROD-000014" onkeydown="if(event.key==='Enter')verStock()">
+        <button class="btn btn-teal" onclick="verStock()">Consultar stock</button>
+      </div>
+      <div id="stock-result"></div>
+    </div>
+
+    <!-- VENDER PAGE -->
+    <div class="page" id="page-vender">
+      <div class="section-title">Registrar venta</div>
+      <div class="form-card">
+        <div class="form-group">
+          <label class="form-label">SKU del producto</label>
+          <input type="text" class="form-input" id="v-sku" placeholder="Ej: PROD-000014">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Cantidad a vender</label>
+          <input type="number" class="form-input" id="v-cant" placeholder="Ej: 5" min="1">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Sucursal (opcional)</label>
+          <select class="form-input" id="v-suc">
+            <option value="">Primera con stock disponible</option>
+
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Cliente (opcional)</label>
+          <select class="form-input" id="v-cliente">
+            <option value="">Sin cliente</option>
+          </select>
+        </div>
+        <button class="btn btn-orange" onclick="registrarVenta()" id="btn-vender" style="width:100%;">
+          Registrar venta
+        </button>
+        <div class="result-box" id="venta-result"></div>
+      </div>
+    </div>
+
+    <!-- AJUSTAR PAGE -->
+    <div class="page" id="page-ajustar">
+      <div class="section-title">Ajustar stock</div>
+      <div class="form-card">
+        <div class="form-group">
+          <label class="form-label">SKU del producto</label>
+          <input type="text" class="form-input" id="a-sku" placeholder="Ej: PROD-000014">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Sucursal</label>
+          <select class="form-input" id="a-suc">
+
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Nueva cantidad</label>
+          <input type="number" class="form-input" id="a-cant" placeholder="Ej: 100" min="0">
+        </div>
+        <button class="btn btn-teal" onclick="ajustarStock()" id="btn-ajustar" style="width:100%;">
+          Actualizar stock
+        </button>
+        <div class="result-box" id="ajuste-result"></div>
+      </div>
+    </div>
+
+    <!-- VENTAS -->
+    <div class="page" id="page-ventas">
+      <div class="section-title">Ventas de hoy</div>
+      <div class="metrics-grid" style="grid-template-columns: repeat(2, 1fr); max-width: 520px;">
+        <div class="metric-card">
+          <div class="metric-accent accent-teal"></div>
+          <div class="metric-label">Ventas hoy</div>
+          <div class="metric-value" id="v-count">&mdash;</div>
+          <div class="metric-sub">operaciones registradas</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-accent accent-orange"></div>
+          <div class="metric-label">Monto hoy</div>
+          <div class="metric-value" id="v-monto">&mdash;</div>
+          <div class="metric-sub">total cobrado</div>
+        </div>
+      </div>
+      <div class="table-wrapper">
+        <div class="table-header">
+          <span class="table-header-title">Ventas recientes</span>
+          <button class="btn btn-outline" onclick="loadVentas()">Actualizar</button>
+        </div>
+        <table>
+          <thead>
+            <tr>
+              <th>Fecha</th><th>SKU</th><th>Producto</th><th>Sucursal</th>
+              <th>Cant.</th><th>P. unit.</th><th>Total</th>
+            </tr>
+          </thead>
+          <tbody id="ventas-body">
+            <tr><td colspan="7" style="text-align:center; color:var(--muted);">Sin datos</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- CLIENTES (CRM) -->
+    <div class="page" id="page-clientes">
+      <div class="section-title">Clientes</div>
+
+      <div class="form-card" style="max-width:640px; margin-bottom:1.25rem;">
+        <input type="hidden" id="c-id">
+        <div class="form-group">
+          <label class="form-label">Nombre *</label>
+          <input type="text" class="form-input" id="c-nombre" placeholder="Nombre del cliente">
+        </div>
+        <div style="display:flex; gap:12px; flex-wrap:wrap;">
+          <div class="form-group" style="flex:1; min-width:180px;">
+            <label class="form-label">Teléfono</label>
+            <input type="text" class="form-input" id="c-telefono" placeholder="Opcional">
+          </div>
+          <div class="form-group" style="flex:1; min-width:180px;">
+            <label class="form-label">Email</label>
+            <input type="text" class="form-input" id="c-email" placeholder="Opcional">
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Tipo</label>
+          <select class="form-input" id="c-tipo">
+            <option value="MINORISTA">Minorista</option>
+            <option value="MAYORISTA">Mayorista</option>
+            <option value="OTRO" selected>Otro</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <!-- Sexto selector de sede. Ciudad y departamento NO se piden aquí:
+               se leen de la sucursal, para que no puedan contradecirla. -->
+          <label class="form-label">Sede habitual</label>
+          <select class="form-input" id="c-sucursal"><option value="">Sin asignar</option></select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Notas</label>
+          <textarea class="form-input" id="c-notas" rows="2" placeholder="Opcional"></textarea>
+        </div>
+        <div style="display:flex; gap:8px;">
+          <button class="btn btn-teal" onclick="guardarCliente()" id="btn-cliente">Guardar cliente</button>
+          <button class="btn btn-outline" onclick="resetClienteForm()">Limpiar</button>
+        </div>
+        <div class="result-box" id="cliente-result"></div>
+      </div>
+
+      <div class="search-bar">
+        <input type="text" id="c-buscar" placeholder="Buscar por nombre..." onkeydown="if(event.key==='Enter')loadClientes()">
+        <select id="c-filtro-tipo" onchange="loadClientes()">
+          <option value="">Todos los tipos</option>
+          <option value="MINORISTA">Minorista</option>
+          <option value="MAYORISTA">Mayorista</option>
+          <option value="OTRO">Otro</option>
+        </select>
+        <button class="btn btn-teal" onclick="loadClientes()">Buscar</button>
+      </div>
+
+      <div class="table-wrapper">
+        <div class="table-header">
+          <span class="table-header-title">Clientes registrados</span>
+        </div>
+        <table>
+          <thead>
+            <tr><th>Nombre</th><th>Tipo</th><th>Sede habitual</th><th>Teléfono</th><th>Email</th><th>Alta</th><th>Acciones</th></tr>
+          </thead>
+          <tbody id="clientes-body">
+            <tr><td colspan="7" style="text-align:center; color:var(--muted);">Sin datos</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- USUARIOS Y ROLES (MÓD 04) -->
+    <div class="page" id="page-usuarios">
+      <div class="section-title">Usuarios y roles</div>
+
+      <div class="form-card" id="usuarios-login" style="max-width:420px;">
+        <p style="font-size:13px; color:var(--muted); margin-bottom:1rem;">Inicia sesión como administrador para gestionar usuarios.</p>
+        <div class="form-group">
+          <label class="form-label">Email</label>
+          <!--
+            Placeholder NEUTRO a proposito. Antes sugeria una cuenta concreta, y
+            eso tenia dos problemas: anunciaba una credencial en pantalla, y la
+            anunciaba aunque esa cuenta no existiera en la base — que era justo
+            lo que pasaba. Un placeholder es texto gris, no un valor: quien lo
+            leia creia tener el campo rellenado y pulsaba Entrar con el vacio.
+          -->
+          <input type="email" class="form-input" id="login-email" placeholder="correo@tuorganizacion.com">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Contraseña</label>
+          <input type="password" class="form-input" id="login-password" placeholder="••••••••" onkeydown="if(event.key==='Enter')doLogin()">
+        </div>
+        <button class="btn btn-teal" onclick="doLogin()" style="width:100%;">Entrar</button>
+        <div class="result-box" id="login-result"></div>
+      </div>
+
+      <div id="usuarios-panel" style="display:none;">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1rem;">
+          <span style="font-size:13px; color:var(--muted);">Sesión: <strong id="usuarios-me"></strong></span>
+          <button class="btn btn-outline" onclick="doLogout()">Cerrar sesión</button>
+        </div>
+
+        <div class="form-card" style="max-width:640px; margin-bottom:1.25rem;">
+          <div style="display:flex; gap:12px; flex-wrap:wrap;">
+            <div class="form-group" style="flex:1; min-width:180px;">
+              <label class="form-label">Email *</label>
+              <input type="email" class="form-input" id="u-email" placeholder="usuario@empresa.com">
+            </div>
+            <div class="form-group" style="flex:1; min-width:180px;">
+              <label class="form-label">Contraseña * (mín. 6)</label>
+              <input type="password" class="form-input" id="u-password">
+            </div>
+          </div>
+          <div style="display:flex; gap:12px; flex-wrap:wrap;">
+            <div class="form-group" style="flex:1; min-width:180px;">
+              <label class="form-label">Nombre</label>
+              <input type="text" class="form-input" id="u-nombre" placeholder="Opcional">
+            </div>
+            <div class="form-group" style="flex:1; min-width:180px;">
+              <label class="form-label">Rol</label>
+              <select class="form-input" id="u-rol"></select>
+            </div>
+          </div>
+          <button class="btn btn-teal" onclick="crearUsuario()">Crear usuario</button>
+          <div class="result-box" id="usuario-result"></div>
+        </div>
+
+        <div class="table-wrapper">
+          <div class="table-header"><span class="table-header-title">Usuarios registrados</span></div>
+          <table>
+            <thead><tr><th>Nombre</th><th>Email</th><th>Rol</th><th>Sucursal</th><th>Alta</th></tr></thead>
+            <tbody id="usuarios-body"><tr><td colspan="5" style="text-align:center; color:var(--muted);">Sin datos</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- POS (MÓD 06) -->
+    <div class="page" id="page-pos">
+      <div class="section-title">POS — Punto de venta</div>
+      <div class="form-card" style="max-width:760px;">
+        <div style="display:flex; gap:12px; flex-wrap:wrap;">
+          <div class="form-group" style="flex:1; min-width:160px;">
+            <label class="form-label">Sucursal</label>
+            <select class="form-input" id="pos-suc"></select>
+          </div>
+          <div class="form-group" style="flex:1; min-width:160px;">
+            <label class="form-label">Cliente (opcional)</label>
+            <select class="form-input" id="pos-cliente"><option value="">Sin cliente</option></select>
+          </div>
+        </div>
+        <div style="display:flex; gap:8px; align-items:flex-end;">
+          <div class="form-group" style="flex:2;"><label class="form-label">SKU</label><input type="text" class="form-input" id="pos-sku" placeholder="PROD-000001" onkeydown="if(event.key==='Enter')posAddLinea()"></div>
+          <div class="form-group" style="flex:1;"><label class="form-label">Cantidad</label><input type="number" class="form-input" id="pos-cant" value="1" min="1"></div>
+          <button class="btn btn-teal" onclick="posAddLinea()" style="margin-bottom:1rem;">Agregar</button>
+        </div>
+        <table><thead><tr><th>SKU</th><th>Producto</th><th>Cant.</th><th>P.unit</th><th>Subtotal</th><th></th></tr></thead>
+        <tbody id="pos-ticket"><tr><td colspan="6" style="text-align:center;color:var(--muted);">Ticket vacío</td></tr></tbody></table>
+        <div style="text-align:right; font-size:16px; margin:0.8rem 0;"><strong>Total: $ <span id="pos-total">0.00</span></strong></div>
+        <button class="btn btn-orange" onclick="posRegistrar()" id="pos-btn" style="width:100%;">Registrar venta</button>
+        <div class="result-box" id="pos-result"></div>
+      </div>
+      <div class="table-wrapper" style="margin-top:1.25rem;">
+        <div class="table-header"><span class="table-header-title">Ventas POS de hoy</span><button class="btn btn-outline" onclick="posLoadHoy()">Actualizar</button></div>
+        <table><thead><tr><th>Hora</th><th>SKU</th><th>Sucursal</th><th>Cliente</th><th>Cant.</th><th>Total</th></tr></thead>
+        <tbody id="pos-hoy"><tr><td colspan="6" style="text-align:center;color:var(--muted);">Sin datos</td></tr></tbody></table>
+      </div>
+    </div>
+
+    <!-- COMPRAS Y PROVEEDORES (MÓD 05) -->
+    <div class="page" id="page-compras">
+      <div class="section-title">Compras y proveedores</div>
+      <p style="font-size:12px;color:var(--muted);margin-bottom:1rem;">Crear proveedores y órdenes requiere sesión ADMIN o COMPRAS (pestaña Usuarios).</p>
+      <div style="display:flex; gap:1rem; flex-wrap:wrap;">
+        <div class="form-card" style="flex:1; min-width:260px;">
+          <strong style="font-size:13px;">Nuevo proveedor</strong>
+          <div class="form-group"><label class="form-label">Nombre *</label><input class="form-input" id="prov-nombre"></div>
+          <div class="form-group"><label class="form-label">Contacto</label><input class="form-input" id="prov-contacto"></div>
+          <button class="btn btn-teal" onclick="crearProveedor()">Crear proveedor</button>
+          <div class="result-box" id="prov-result"></div>
+        </div>
+        <div class="form-card" style="flex:2; min-width:320px;">
+          <strong style="font-size:13px;">Nueva orden de compra</strong>
+          <div style="display:flex; gap:8px;">
+            <div class="form-group" style="flex:1;"><label class="form-label">Proveedor</label><select class="form-input" id="compra-prov"></select></div>
+            <div class="form-group" style="flex:1;"><label class="form-label">Sucursal</label><select class="form-input" id="compra-suc"></select></div>
+          </div>
+          <div style="display:flex; gap:6px; align-items:flex-end;">
+            <div class="form-group" style="flex:2;"><label class="form-label">SKU</label><input class="form-input" id="compra-sku"></div>
+            <div class="form-group" style="flex:1;"><label class="form-label">Cant.</label><input type="number" class="form-input" id="compra-cant" value="1" min="1"></div>
+            <div class="form-group" style="flex:1;"><label class="form-label">Costo</label><input type="number" class="form-input" id="compra-costo" value="0" min="0" step="0.01"></div>
+            <button class="btn btn-teal" onclick="compraAddLinea()" style="margin-bottom:1rem;">+</button>
+          </div>
+          <table><thead><tr><th>SKU</th><th>Cant.</th><th>Costo</th><th></th></tr></thead><tbody id="compra-lineas"><tr><td colspan="4" style="text-align:center;color:var(--muted);">Sin líneas</td></tr></tbody></table>
+          <button class="btn btn-orange" onclick="crearCompra()" style="width:100%; margin-top:0.6rem;">Registrar orden</button>
+          <div class="result-box" id="compra-result"></div>
+        </div>
+      </div>
+      <div class="table-wrapper" style="margin-top:1.25rem;">
+        <div class="table-header"><span class="table-header-title">Órdenes recientes</span><button class="btn btn-outline" onclick="loadCompras()">Actualizar</button></div>
+        <table><thead><tr><th>#</th><th>Proveedor</th><th>Sucursal</th><th>Total</th><th>Estado</th><th>Fecha</th><th>Acción</th></tr></thead>
+        <tbody id="compras-body"><tr><td colspan="7" style="text-align:center;color:var(--muted);">Sin datos</td></tr></tbody></table>
+      </div>
+    </div>
+
+    <!-- REPORTES (MÓD 03) -->
+    <div class="page" id="page-reportes">
+      <div class="section-title">Reportes y analítica</div>
+      <div class="metrics-grid" id="rep-kpis">
+        <div class="metric-card"><div class="metric-accent accent-teal"></div><div class="metric-label">Ventas (rango)</div><div class="metric-value" id="rep-k-ventas">—</div></div>
+        <div class="metric-card"><div class="metric-accent accent-navy"></div><div class="metric-label">Unidades</div><div class="metric-value" id="rep-k-unidades">—</div></div>
+        <div class="metric-card"><div class="metric-accent accent-orange"></div><div class="metric-label">Monto</div><div class="metric-value" id="rep-k-monto">—</div></div>
+      </div>
+      <div style="display:flex; gap:8px; align-items:flex-end; margin:1rem 0; flex-wrap:wrap;">
+        <div class="form-group"><label class="form-label">Desde</label><input type="date" class="form-input" id="rep-desde"></div>
+        <div class="form-group"><label class="form-label">Hasta</label><input type="date" class="form-input" id="rep-hasta"></div>
+        <div class="form-group"><label class="form-label">Agrupar</label><select class="form-input" id="rep-agr"><option value="dia">Día</option><option value="semana">Semana</option><option value="mes">Mes</option></select></div>
+        <button class="btn btn-teal" onclick="loadReporteEjecutivo()" style="margin-bottom:1rem;">Aplicar</button>
+      </div>
+      <p style="font-size:12px;color:var(--muted);" id="rep-ejec-note">El reporte ejecutivo (KPIs de rango) requiere sesión ADMIN.</p>
+      <div class="table-wrapper"><div class="table-header"><span class="table-header-title">Rotación de productos (top)</span></div>
+        <table><thead><tr><th>SKU</th><th>Producto</th><th>Vendidas</th><th>Stock</th><th>Rotación</th></tr></thead><tbody id="rep-rotacion"><tr><td colspan="5" style="text-align:center;color:var(--muted);">—</td></tr></tbody></table></div>
+      <div class="table-wrapper" style="margin-top:1rem;"><div class="table-header"><span class="table-header-title">Top clientes</span></div>
+        <table><thead><tr><th>Cliente</th><th>Tipo</th><th>Compras</th><th>Monto</th></tr></thead><tbody id="rep-clientes"><tr><td colspan="4" style="text-align:center;color:var(--muted);">—</td></tr></tbody></table></div>
+      <div class="table-wrapper" style="margin-top:1rem;"><div class="table-header"><span class="table-header-title">Stock valorizado por sucursal</span></div>
+        <table><thead><tr><th>Sucursal</th><th>Unidades</th><th>Valor</th></tr></thead><tbody id="rep-valorizado"><tr><td colspan="3" style="text-align:center;color:var(--muted);">—</td></tr></tbody></table></div>
+    </div>
+
+    <!-- AGENTE IA -->
+    <div class="page" id="page-agente">
+      <div class="section-title">Agente IA</div>
+      <div class="form-card" style="max-width:760px;">
+        <div id="agente-chat" style="height:360px; overflow-y:auto; border:1px solid var(--border); border-radius:8px; padding:12px; background:#fafafa; font-size:13px; line-height:1.5;">
+          <div style="color:var(--muted);">Pregúntame sobre inventario, stock por sucursal, ventas o clientes.</div>
+        </div>
+        <div style="display:flex; gap:8px; margin-top:10px;">
+          <input class="form-input" id="agente-input" placeholder="¿Cuánto stock hay del SKU PROD-000001?" onkeydown="if(event.key==='Enter')agentePreguntar()" style="flex:1;">
+          <button class="btn btn-teal" onclick="agentePreguntar()" id="agente-btn">Enviar</button>
+        </div>
+        <p style="font-size:11px;color:var(--muted);margin-top:8px;">Modelo local configurado: inventario-local.</p>
+      </div>
+    </div>
+
+  </div><!-- /content -->
+</main>
+
+<!-- TOAST -->
+<div class="toast" id="toast"></div>
+
+<!-- MODAL TÉRMINOS -->
+<div class="modal-overlay" id="terms-modal" onclick="if(event.target===this)closeTerms()">
+  <div class="modal-box">
+    <div class="modal-head">
+      <span>Términos de uso y alcance</span>
+      <button class="modal-close" onclick="closeTerms()">&times;</button>
+    </div>
+    <div class="modal-body">
+      <p>Este Bot de Inventario está orientado al <strong>control de inventario y stock por sucursal</strong>. No reemplaza la contabilidad oficial ni los sistemas de facturación del Cliente. Cualquier decisión financiera o contable debe basarse en la información oficial del negocio.</p>
+
+      <h4>Alcance del demo</h4>
+      <ul>
+        <li>Gestión de inventario y búsqueda de productos.</li>
+        <li>Consulta de stock por sucursal.</li>
+        <li>Registro e historial básico de ventas.</li>
+        <li>Dashboard operativo.</li>
+      </ul>
+
+      <h4>No incluido</h4>
+      <ul>
+        <li>ERP completo, facturación electrónica, caja/POS.</li>
+        <li>Compras y proveedores, contabilidad.</li>
+      </ul>
+      <p>Cualquier funcionalidad adicional se cotiza como módulo aparte.</p>
+
+      <h4>Infraestructura</h4>
+      <p>El sistema se despliega sobre servicios externos (hosting tipo Railway, base de datos tipo Supabase/PostgreSQL y Claude API). Su contratación y facturación son responsabilidad del Cliente. Inventario no controla las políticas ni la disponibilidad de dichos proveedores. Los datos de inventario y sucursales son propiedad del Cliente.</p>
+
+      <p style="margin-top:0.8rem; font-size:12px; color:var(--text);">El uso del sistema implica la aceptación de estos términos.</p>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL DETALLE CLIENTE -->
+<div class="modal-overlay" id="cliente-modal" onclick="if(event.target===this)closeClienteDetalle()">
+  <div class="modal-box">
+    <div class="modal-head">
+      <span id="cd-nombre">Cliente</span>
+      <button class="modal-close" onclick="closeClienteDetalle()">&times;</button>
+    </div>
+    <div class="modal-body" id="cd-body"></div>
+  </div>
+</div>
+
+<script>
+const API = window.location.origin;
+let currentPage = 1;
+
+function showPage(name) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  document.getElementById('page-' + name).classList.add('active');
+  const titles = {dashboard:'Dashboard', buscar:'Buscar productos', stock:'Ver stock', vender:'Registrar venta', ajustar:'Ajustar stock', ventas:'Ventas', clientes:'Clientes', pos:'POS', compras:'Compras y proveedores', reportes:'Reportes', agente:'Agente IA', usuarios:'Usuarios y roles'};
+  document.getElementById('topbar-title').textContent = titles[name] || name;
+  event.currentTarget.classList.add('active');
+  if (name === 'ventas') loadVentas();
+  if (name === 'clientes') loadClientes();
+  if (name === 'vender') loadClientesSelect();
+  if (name === 'usuarios') loadUsuariosView();
+  if (name === 'pos') posInit();
+  if (name === 'compras') loadComprasView();
+  if (name === 'reportes') loadReportes();
+  if (name === 'agente') agenteInit();
+}
+
+function toast(msg, ok=true) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.style.background = ok ? '#0F6E56' : '#A32D2D';
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 3200);
+}
+
+async function checkHealth() {
+  try {
+    const r = await fetch(API + '/health');
+    // El codigo de estado MANDA. `/health` responde 503 con un JSON valido
+    // cuando Postgres no contesta, asi que mirar solo si la promesa resolvia
+    // ponia "Conectado" con la base caida. Una mentira tranquilizadora es peor
+    // que un error: nadie va a mirar mas alla si el indicador dice que todo va.
+    if (!r.ok) throw new Error('health no disponible');
+    await r.json();
+    document.getElementById('status-dot').className = 'dot';
+    document.getElementById('status-text').textContent = textoDeSalud(true);
+    // Apaga SOLO la forma de 'servicio'. `/health` no exige sesion, asi que un
+    // 200 aqui no dice nada sobre si hay sesion: apagar la franja entera seria
+    // volver a la contradiccion de "Conectado" con la pantalla vacia.
+    limpiarAvisoDeServicio();
+    toast('Conexión establecida');
+  } catch(e) {
+    document.getElementById('status-dot').className = 'dot off';
+    document.getElementById('status-text').textContent = textoDeSalud(false);
+    marcarAvisoGlobal('servicio');
+    toast('Sin conexión', false);
+  }
+}
+
+async function loadVentas() {
+  const body = document.getElementById('ventas-body');
+  body.innerHTML = '<tr><td colspan="7" style="text-align:center; color:var(--muted);">Cargando...</td></tr>';
+  try {
+    const r = await fetch(API + '/api/ventas?limit=20', { headers: authHeaders() });
+    const d = await r.json();
+    document.getElementById('v-count').textContent = fmt(d.resumenHoy.cantidad);
+    document.getElementById('v-monto').textContent = '$' + Number(d.resumenHoy.monto).toFixed(2);
+    if (!d.ventas.length) {
+      body.innerHTML = '<tr><td colspan="7" style="text-align:center; color:var(--muted);">Aún no hay ventas registradas</td></tr>';
+      return;
+    }
+    body.innerHTML = d.ventas.map(v =>
+      '<tr>' +
+        '<td>' + new Date(v.createdAt).toLocaleString('es-CO') + '</td>' +
+        '<td class="sku">' + v.sku + '</td>' +
+        '<td>' + v.nombre + '</td>' +
+        '<td>' + v.sucursal + '</td>' +
+        '<td>' + v.cantidad + '</td>' +
+        '<td>$' + Number(v.precioUnitario).toFixed(2) + '</td>' +
+        '<td>$' + Number(v.total).toFixed(2) + '</td>' +
+      '</tr>'
+    ).join('');
+  } catch(e) {
+    body.innerHTML = '<tr><td colspan="7" style="text-align:center; color:var(--danger);">Error al cargar ventas</td></tr>';
+  }
+}
+
+// ── CRM: Clientes ────────────────────────────────────────────────────────────────
+const TIPO_LABEL = { MAYORISTA:'Mayorista', MINORISTA:'Minorista', OTRO:'Otro' };
+let clientesCache = [];
+
+function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m])); }
+
+async function loadClientes(){
+  const body = document.getElementById('clientes-body');
+  body.innerHTML = '<tr><td colspan="7" style="text-align:center; color:var(--muted);">Cargando...</td></tr>';
+  const nombre = document.getElementById('c-buscar').value.trim();
+  const tipo = document.getElementById('c-filtro-tipo').value;
+  let url = API + '/api/clientes?limite=50';
+  if(nombre) url += '&nombre=' + encodeURIComponent(nombre);
+  if(tipo) url += '&tipo=' + tipo;
+  try{
+    const r = await fetch(url);
+    const d = await r.json();
+    clientesCache = d.data || [];
+    if(!clientesCache.length){
+      body.innerHTML = '<tr><td colspan="7" style="text-align:center; color:var(--muted);">Sin clientes</td></tr>';
+      return;
+    }
+    body.innerHTML = clientesCache.map(c =>
+      '<tr>' +
+        '<td>' + esc(c.nombre) + '</td>' +
+        '<td><span class="badge badge-ok">' + (TIPO_LABEL[c.tipo]||c.tipo) + '</span></td>' +
+        '<td>' + (c.sucursalPreferida
+            ? esc(c.sucursalPreferida.codigo + ' – ' + (c.sucursalPreferida.ciudad || c.sucursalPreferida.nombre))
+            : '<span style="color:var(--muted)">Sin asignar</span>') + '</td>' +
+        '<td>' + esc(c.telefono||'—') + '</td>' +
+        '<td>' + esc(c.email||'—') + '</td>' +
+        '<td>' + new Date(c.createdAt).toLocaleDateString('es-CO') + '</td>' +
+        '<td class="actions">' +
+          '<button class="icon-btn" onclick="verClienteDetalle(' + c.id + ')" title="Detalle">&#128065;</button>' +
+          '<button class="icon-btn" onclick="editarCliente(' + c.id + ')" title="Editar">&#9998;</button>' +
+          '<button class="icon-btn" onclick="eliminarCliente(' + c.id + ')" title="Eliminar">&#128465;</button>' +
+        '</td>' +
+      '</tr>'
+    ).join('');
+  }catch(e){
+    body.innerHTML = '<tr><td colspan="7" style="text-align:center; color:var(--danger);">Error al cargar clientes</td></tr>';
+  }
+}
+
+function resetClienteForm(){
+  document.getElementById('c-id').value = '';
+  document.getElementById('c-nombre').value = '';
+  document.getElementById('c-telefono').value = '';
+  document.getElementById('c-email').value = '';
+  document.getElementById('c-tipo').value = 'OTRO';
+  document.getElementById('c-sucursal').value = '';
+  document.getElementById('c-notas').value = '';
+  document.getElementById('btn-cliente').textContent = 'Guardar cliente';
+  document.getElementById('cliente-result').className = 'result-box';
+}
+
+function editarCliente(id){
+  const c = clientesCache.find(x => x.id === id);
+  if(!c) return;
+  document.getElementById('c-id').value = c.id;
+  document.getElementById('c-nombre').value = c.nombre || '';
+  document.getElementById('c-telefono').value = c.telefono || '';
+  document.getElementById('c-email').value = c.email || '';
+  document.getElementById('c-tipo').value = c.tipo || 'OTRO';
+  document.getElementById('c-sucursal').value = c.sucursalPreferidaId || '';
+  document.getElementById('c-notas').value = c.notas || '';
+  document.getElementById('btn-cliente').textContent = 'Actualizar cliente';
+  window.scrollTo({top:0, behavior:'smooth'});
+}
+
+async function guardarCliente(){
+  const id = document.getElementById('c-id').value;
+  const nombre = document.getElementById('c-nombre').value.trim();
+  const box = document.getElementById('cliente-result');
+  if(!nombre){ box.className='result-box error active'; box.textContent='El nombre es obligatorio'; return; }
+  const payload = {
+    nombre,
+    telefono: document.getElementById('c-telefono').value.trim(),
+    email: document.getElementById('c-email').value.trim(),
+    tipo: document.getElementById('c-tipo').value,
+    notas: document.getElementById('c-notas').value.trim(),
+    // Se manda SIEMPRE, incluso vacio. El backend distingue "ausente" (no lo
+    // toques) de "vacio" (borralo), y omitir la clave desde aqui dejaria al
+    // cliente sin sede cada vez que alguien editara su telefono.
+    sucursalPreferidaId: document.getElementById('c-sucursal').value || null,
+  };
+  try{
+    const r = await fetch(API + '/api/clientes' + (id ? '/' + id : ''), {
+      method: id ? 'PUT' : 'POST',
+      headers: Object.assign({'Content-Type':'application/json'}, authHeaders()),
+      body: JSON.stringify(payload),
+    });
+    const d = await r.json();
+    if(!r.ok){ box.className='result-box error active'; box.textContent = d.error || 'Error'; return; }
+    box.className='result-box success active'; box.textContent = d.mensaje || 'Guardado';
+    resetClienteForm();
+    loadClientes();
+  }catch(e){ box.className='result-box error active'; box.textContent='Error de conexión'; }
+}
+
+async function eliminarCliente(id){
+  if(!confirm('¿Eliminar este cliente? Sus ventas se conservan sin cliente asignado.')) return;
+  try{
+    const r = await fetch(API + '/api/clientes/' + id, { method:'DELETE', headers: authHeaders() });
+    const d = await r.json();
+    toast(r.ok ? (d.mensaje||'Eliminado') : (d.error||'Error'), r.ok);
+    if(r.ok) loadClientes();
+  }catch(e){ toast('Error de conexión', false); }
+}
+
+async function verClienteDetalle(id){
+  const c = clientesCache.find(x => x.id === id);
+  const modal = document.getElementById('cliente-modal');
+  const bodyEl = document.getElementById('cd-body');
+  document.getElementById('cd-nombre').textContent = c ? c.nombre : 'Cliente';
+  bodyEl.innerHTML = '<p>Cargando...</p>';
+  modal.classList.add('show');
+  try{
+    const r = await fetch(API + '/api/clientes/' + id + '/ventas', { headers: authHeaders() });
+    const d = await r.json();
+    const ventas = d.data || [];
+    const datos = c
+      ? '<h4>Datos</h4><p>Tipo: ' + (TIPO_LABEL[c.tipo]||c.tipo) + ' &nbsp;|&nbsp; Tel: ' + esc(c.telefono||'—') + ' &nbsp;|&nbsp; Email: ' + esc(c.email||'—') + '</p>' + (c.notas ? '<p>Notas: ' + esc(c.notas) + '</p>' : '')
+      : '';
+    const filas = ventas.length
+      ? ventas.map(v => '<tr><td>' + new Date(v.createdAt).toLocaleDateString('es-CO') + '</td><td class="sku">' + esc(v.sku) + '</td><td>' + v.cantidad + '</td><td>$' + Number(v.total).toFixed(2) + '</td></tr>').join('')
+      : '<tr><td colspan="4" style="text-align:center; color:var(--muted);">Sin ventas asociadas</td></tr>';
+    bodyEl.innerHTML = datos +
+      '<h4>Ventas asociadas (' + ventas.length + ')</h4>' +
+      '<table style="width:100%; font-size:12px;"><thead><tr><th>Fecha</th><th>SKU</th><th>Cant.</th><th>Total</th></tr></thead><tbody>' + filas + '</tbody></table>';
+  }catch(e){ bodyEl.innerHTML = '<p style="color:var(--danger)">Error al cargar detalle</p>'; }
+}
+function closeClienteDetalle(){ document.getElementById('cliente-modal').classList.remove('show'); }
+
+// ── Auth / Usuarios (MÓD 04) ─────────────────────────────────────────────────────
+function getToken(){ return localStorage.getItem('fc_token'); }
+function authHeaders(){ const t = getToken(); return t ? { 'Authorization': 'Bearer ' + t } : {}; }
+
+async function doLogin(){
+  const email = document.getElementById('login-email').value.trim();
+  const password = document.getElementById('login-password').value;
+  const box = document.getElementById('login-result');
+  try{
+    const r = await fetch(API + '/api/auth/login', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ email, password }) });
+    const d = await r.json();
+    if(!r.ok){ box.className='result-box error active'; box.textContent = d.error || 'Error'; return; }
+    localStorage.setItem('fc_token', d.token);
+    localStorage.setItem('fc_user', d.usuario.email + ' (' + d.usuario.rol + ')');
+    document.getElementById('login-password').value = '';
+    loadUsuariosView();
+  }catch(e){ box.className='result-box error active'; box.textContent='Error de conexión'; }
+}
+
+function doLogout(){ localStorage.removeItem('fc_token'); localStorage.removeItem('fc_user'); loadUsuariosView(); }
+
+async function loadUsuariosView(){
+  const hasToken = !!getToken();
+  document.getElementById('usuarios-login').style.display = hasToken ? 'none' : 'block';
+  document.getElementById('usuarios-panel').style.display = hasToken ? 'block' : 'none';
+  if(!hasToken) return;
+  document.getElementById('usuarios-me').textContent = localStorage.getItem('fc_user') || '';
+  const body = document.getElementById('usuarios-body');
+  try{
+    const r = await fetch(API + '/api/usuarios', { headers: authHeaders() });
+    if(r.status === 401 || r.status === 403){ doLogout(); return; }
+    const d = await r.json();
+    const sel = document.getElementById('u-rol');
+    sel.innerHTML = (d.roles || []).map(x => '<option value="' + esc(x.nombre) + '">' + esc(x.nombre) + '</option>').join('');
+    const rows = d.data || [];
+    body.innerHTML = rows.length ? rows.map(u =>
+      '<tr><td>' + esc(u.nombre||'—') + '</td><td>' + esc(u.email) + '</td>' +
+      '<td><span class="badge badge-ok">' + esc(u.rol) + '</span></td>' +
+      '<td>' + esc(u.sucursal||'Todas') + '</td>' +
+      '<td>' + new Date(u.creadoEn).toLocaleDateString('es-CO') + '</td></tr>'
+    ).join('') : '<tr><td colspan="5" style="text-align:center; color:var(--muted);">Sin usuarios</td></tr>';
+  }catch(e){ body.innerHTML = '<tr><td colspan="5" style="text-align:center; color:var(--danger);">Error al cargar</td></tr>'; }
+}
+
+async function crearUsuario(){
+  const box = document.getElementById('usuario-result');
+  const payload = {
+    email: document.getElementById('u-email').value.trim(),
+    password: document.getElementById('u-password').value,
+    nombre: document.getElementById('u-nombre').value.trim(),
+    rol: document.getElementById('u-rol').value,
+  };
+  try{
+    const r = await fetch(API + '/api/usuarios', { method:'POST', headers: Object.assign({'Content-Type':'application/json'}, authHeaders()), body: JSON.stringify(payload) });
+    const d = await r.json();
+    if(!r.ok){ box.className='result-box error active'; box.textContent = d.error || 'Error'; return; }
+    box.className='result-box success active'; box.textContent = d.mensaje || 'Creado';
+    document.getElementById('u-email').value = '';
+    document.getElementById('u-password').value = '';
+    document.getElementById('u-nombre').value = '';
+    loadUsuariosView();
+  }catch(e){ box.className='result-box error active'; box.textContent='Error de conexión'; }
+}
+
+// ── Helpers compartidos (POS / Compras) ──────────────────────────────────────────
+// ── Sucursales: SIEMPRE desde la base, nunca fijas ─────────────────────────
+// Antes habia aqui diez sedes panamenas escritas a mano. Sus ids existian en
+// esta base pero apuntaban a sucursales colombianas distintas, asi que el POS
+// mostraba una sede y descontaba stock de otra.
+//
+// Ahora se piden una sola vez a GET /api/sucursales y se cachean. Sin lista de
+// respaldo: si la carga falla, los selectores quedan vacios y se avisa, porque
+// vender contra una sede inventada es peor que no vender.
+let SUCURSALES = null;
+let sucursalesError = null;
+// Se cachea la PROMESA, no solo el resultado. Cachear solo el resultado deja una
+// ventana abierta: mientras la primera peticion esta en vuelo, SUCURSALES sigue
+// null y cualquier otra pantalla que se abra en ese instante lanza una segunda
+// peticion identica. Con seis selectores repartidos en varias vistas eso pasa
+// de verdad, y se vio en la validacion: dos GET /api/sucursales en una carga.
+let sucursalesEnVuelo = null;
+
+// ════════════════════════════════════════════════════════════════════════════
+// LECTURA CLASIFICADA
+// ════════════════════════════════════════════════════════════════════════════
+//
+// ── Qué estaba mal ────────────────────────────────────────────────────────
+//
+// Un `try/catch` alrededor de `fetch` + `r.json()` mete cuatro situaciones
+// distintas en el mismo saco: no hay sesión, no hay servicio, la ruta está
+// rota, y no hay datos. Las cuatro acababan en el mismo texto, y el texto
+// elegido —"comprueba que la API responde"— era el que menos veces era cierto.
+//
+// Peor: sin comprobar `r.ok`, un 401 devuelve `{error:"..."}`, leer `d.total`
+// lanza un TypeError, y el `catch` lo trata como "no hay dato". Por eso cuatro
+// indicadores se quedaban en "—" en silencio mientras uno solo gritaba. El
+// mismo fallo con tres caras distintas.
+//
+// ── Por qué no se mira `authRequired` ────────────────────────────────────
+//
+// `/api/config` publica `authRequired:false`, pero todas las rutas de datos
+// exigen sesión desde que existe la tenancy. Ese campo quedó atrás y mientras
+// siga así es una respuesta equivocada. La respuesta REAL de una ruta protegida
+// manda: un 401 es la verdad, `authRequired:false` es una expectativa.
+
+/**
+ * Qué clase de situación es, a partir del código HTTP y de si vino vacío.
+ *
+ * `estado` 0 o nulo significa que `fetch` lanzó: ni siquiera hubo respuesta.
+ *
+ * Un 4xx que no sea de sesión -400, 404, 409- es un problema de esa ruta
+ * concreta, no del sistema: se queda en su panel. Subirlo a la franja global
+ * diría "no hay conexión" por una ruta con un parámetro mal puesto.
+ */
+function clasificarFallo(estado, vacio) {
+  if (!estado) return 'servicio';
+  if (estado === 401 || estado === 403) return 'sesion';
+  if (estado >= 500) return 'panel';
+  if (estado >= 400) return 'panel';
+  if (estado >= 200 && estado < 300) return vacio ? 'vacio' : 'limpio';
+  return 'panel';
+}
+
+/** El texto que ve una persona. Ni una ruta, ni un código, ni una URL. */
+function textoDeAviso(clase) {
+  if (clase === 'sesion') return 'Inicia sesión para ver los datos de tu organización.';
+  if (clase === 'servicio') return 'No hay conexión con el servicio. Vuelve a intentarlo en unos minutos.';
+  if (clase === 'panel') return 'Esta información no está disponible ahora mismo.';
+  if (clase === 'vacio') return 'Sin datos para mostrar.';
+  return '';
+}
+
+/**
+ * Una lectura, clasificada y que NUNCA lanza.
+ *
+ * Devuelve { clase, datos, estado }. `datos` solo trae algo con 'limpio' o
+ * 'vacio'; en los demás casos es null, para que no haya forma de leer un campo
+ * de un cuerpo de error por descuido.
+ *
+ * El cuerpo del error NO se conserva ni se devuelve: puede traer detalle del
+ * despliegue y acabaría en pantalla.
+ *
+ * @param {string} ruta
+ * @param {(datos:any)=>boolean} [estaVacio] cuándo una respuesta correcta está vacía
+ */
+async function leer(ruta, estaVacio) {
+  var r;
+  try {
+    r = await fetch(ruta, { headers: authHeaders() });
+  } catch (e) {
+    return { clase: 'servicio', datos: null, estado: 0 };
+  }
+  if (!r.ok) {
+    return { clase: clasificarFallo(r.status, false), datos: null, estado: r.status };
+  }
+  var datos;
+  try {
+    datos = await r.json();
+  } catch (e) {
+    // 2xx con un cuerpo que no es JSON: la ruta no cumple su contrato.
+    return { clase: 'panel', datos: null, estado: r.status };
+  }
+  var vacio = typeof estaVacio === 'function' ? estaVacio(datos) === true : false;
+  return { clase: clasificarFallo(r.status, vacio), datos: datos, estado: r.status };
+}
+
+// ── La franja global ──────────────────────────────────────────────────────
+//
+// Solo dos clases llegan aquí: 'sesion' y 'servicio'. Y una regla de
+// precedencia que importa: una lectura protegida CORRECTA la apaga del todo
+// -prueba que hay sesión y que hay servicio-, mientras que la salud, que no
+// exige sesión, solo puede apagar la forma de 'servicio'. Un `/health` en 200
+// no dice absolutamente nada sobre si hay sesión.
+
+var avisoGlobalClase = null;
+
+function pintarAvisoGlobal() {
+  var caja = document.getElementById('sucursales-aviso');
+  var texto = document.getElementById('aviso-texto');
+  var accion = document.getElementById('aviso-accion');
+  if (!caja || !texto || !accion) return;
+
+  if (!avisoGlobalClase) {
+    caja.style.display = 'none';
+    caja.className = 'aviso-global';
+    texto.textContent = '';
+    accion.style.display = 'none';
+    accion.onclick = null;
+    return;
+  }
+
+  caja.className = 'aviso-global aviso-' + avisoGlobalClase;
+  caja.style.display = 'flex';
+  texto.textContent = textoDeAviso(avisoGlobalClase);
+
+  if (avisoGlobalClase === 'sesion') {
+    accion.textContent = 'Iniciar sesión';
+    // El mecanismo de login que ya existe: la pestana Usuarios, con doLogin().
+    // No se crea ruta nueva, no se intenta entrar solo y no viaja ningun token.
+    accion.onclick = irAlLogin;
+  } else {
+    accion.textContent = 'Reintentar';
+    accion.onclick = reintentarLecturas;
+  }
+  accion.style.display = '';
+}
+
+function marcarAvisoGlobal(clase) {
+  if (clase !== 'sesion' && clase !== 'servicio') return;
+  avisoGlobalClase = clase;
+  pintarAvisoGlobal();
+}
+
+/** Una lectura protegida fue bien: hay sesión y hay servicio. */
+function limpiarAvisoGlobal() {
+  avisoGlobalClase = null;
+  pintarAvisoGlobal();
+}
+
+/** La salud fue bien: apaga 'servicio', pero NO toca 'sesion'. */
+function limpiarAvisoDeServicio() {
+  if (avisoGlobalClase === 'servicio') limpiarAvisoGlobal();
+}
+
+function irAlLogin() {
+  var nav = document.querySelector('.nav-item[onclick="showPage(\'usuarios\')"]');
+  if (nav) nav.click();
+}
+
+/**
+ * Reintento: SOLO lecturas.
+ *
+ * Ni una venta, ni un ajuste, ni una compra. Se vacía la caché de sucursales
+ * para que el reintento pregunte de verdad, y se repintan los selectores y las
+ * alertas de la sede que hubiera elegida. Lo que el usuario tenga escrito no se
+ * toca, y su selección de sede se conserva.
+ */
+async function reintentarLecturas() {
+  SUCURSALES = null;
+  sucursalesEnVuelo = null;
+  limpiarAvisoGlobal();
+  await loadMetrics();
+  await fillSucursales('search-suc', '<option value="">Todas las sucursales</option>');
+  await fillSucursales('v-suc', '<option value="">Primera con stock disponible</option>');
+  await fillSucursales('a-suc', '');
+  await fillSucursales('c-sucursal', '<option value="">Sin asignar</option>');
+  await montarSucursalGlobal();
+}
+
+async function cargarSucursales(){
+  if (SUCURSALES) return SUCURSALES;
+  if (sucursalesEnVuelo) return sucursalesEnVuelo;
+
+  sucursalesEnVuelo = (async () => {
+    try{
+      const res = await leer(API+'/api/sucursales', (d) => !((d && d.data) || []).length);
+
+      if (res.clase === 'limpio') {
+        SUCURSALES = res.datos.data;
+        sucursalesError = null;
+        // Una ruta protegida que responde bien demuestra las dos cosas.
+        limpiarAvisoGlobal();
+        return SUCURSALES;
+      }
+
+      SUCURSALES = null;
+      if (res.clase === 'vacio') {
+        // 200 y ninguna sede: la API funciona y la base está sin configurar.
+        // Nunca presentar un conjunto vacío válido como caída de servicio.
+        sucursalesError = 'No hay sucursales configuradas todavía.';
+        limpiarAvisoGlobal();
+      } else if (res.clase === 'sesion' || res.clase === 'servicio') {
+        sucursalesError = textoDeAviso(res.clase);
+        marcarAvisoGlobal(res.clase);
+      } else {
+        // 'panel': se queda en los selectores, sin franja global.
+        sucursalesError = textoDeAviso('panel');
+      }
+      return null;
+    }finally{
+      // Se libera pase lo que pase: si fallo, el siguiente intento debe poder
+      // reintentar en vez de quedarse pegado al fallo anterior.
+      sucursalesEnVuelo = null;
+    }
+  })();
+
+  return sucursalesEnVuelo;
+}
+
+// Devuelve true si el valor corresponde a una sucursal real. Cadena vacia = "sin
+// especificar", que varias pantallas usan a proposito.
+function sucursalValida(v){
+  if(v === '' || v === null || v === undefined) return true;
+  const n = parseInt(v,10);
+  return !!(SUCURSALES && SUCURSALES.some(s => s.id === n));
+}
+
+// `neutra` conserva la primera opcion que ya tenia cada selector ("Todas las
+// sucursales", "Primera con stock disponible"...), de la que depende el resto
+// del dashboard.
+async function fillSucursales(id, neutra){
+  const el = document.getElementById(id);
+  if(!el) return;
+  const lista = await cargarSucursales();
+  const previo = neutra !== undefined ? neutra
+    : (el.options.length && el.options[0].value === '' ? el.options[0].outerHTML : '');
+  if(!lista){
+    el.innerHTML = previo;
+    // La franja global la decide `cargarSucursales()`, que es quien sabe POR QUE
+    // fallo. Aqui solo se deja el selector con su opcion neutra: escribir el
+    // aviso desde este punto era lo que convertia un 401 de sesion en una
+    // alarma global de conectividad, y se repetia cuatro veces, una por
+    // selector.
+    return;
+  }
+  el.innerHTML = previo + lista.map(s =>
+    '<option value="'+s.id+'">'+s.codigo+' – '+s.nombre+'</option>').join('');
+}
+// ════════════════════════════════════════════════════════════════════════════
+// SUCURSAL GLOBAL Y ALERTAS OPERATIVAS (Bloque 1)
+// ════════════════════════════════════════════════════════════════════════════
+//
+// Todo lo que decide algo vive en funciones PURAS: reciben datos y devuelven
+// datos. No es decoracion. No hay jsdom en este repositorio, asi que una
+// funcion que toque el DOM no se puede probar; una pura se extrae del HTML y se
+// evalua. Las pruebas de tests/dashboard-alertas.test.ts hacen exactamente eso,
+// de modo que lo que se prueba es este codigo y no una copia.
+
+/** Los dos tipos que son riesgo de quiebre. Ni exceso, ni cliente inactivo. */
+var TIPOS_QUIEBRE = ['STOCK_AGOTADO', 'STOCK_CRITICO'];
+
+// ── Puente al analisis con IA (Bloque 2) ───────────────────────────────────
+//
+// El unico dato que cruza es el CODIGO de la sede, y va en el FRAGMENTO de la
+// URL. Dos decisiones, las dos a proposito:
+//
+//   · El codigo y no el id interno. El id no significa nada fuera de esta base,
+//     y mandarlo seria filtrar una pieza del modelo a otro servicio. El codigo
+//     es lo que el usuario ya ve en pantalla.
+//   · El fragmento y no la query. El fragmento NO se envia al servidor: no
+//     aparece en logs de acceso, ni en Referer, ni en registros intermedios.
+//
+// Lo que NO cruza: id interno, organizacion, tenant, usuario, correo,
+// `fc_token` ni la cookie de la otra aplicacion -- que es HttpOnly y este
+// codigo no puede leer ni lo intenta--. El otro lado no se fia del fragmento
+// para autorizar nada: resuelve la sede por su cuenta y de forma tenant-safe.
+//
+// `[0-9]` en vez de la clase abreviada: el mismo patron vive en la pantalla de
+// destino, que se genera desde una plantilla de JavaScript donde una barra
+// invertida suelta se pierde. Se escriben igual para que no divergan.
+var RE_CODIGO_SEDE = /^[A-Z]{2,4}-[0-9]{2,3}$/;
+
+/**
+ * De donde se sirve el Agente comercial.
+ *
+ * Cableada a proposito y con un limite conocido: en cuanto esto salga de
+ * localhost tiene que venir de `/api/config`, que es donde ya viaja la
+ * configuracion publica del cliente. Ese campo no existe todavia y anadirlo
+ * toca el backend, que queda fuera de este bloque.
+ */
+var BASE_AGENTE_COMERCIAL = 'http://127.0.0.1:3001';
+
+/**
+ * El enlace al Agente comercial.
+ *
+ * Sin codigo, o con uno que no cumple el patron, devuelve la ruta LIMPIA: una
+ * pregunta general es legitima y un codigo raro no debe acabar en la URL ni en
+ * la pantalla. Nunca lanza, y nunca anade query string.
+ */
+function urlAgenteComercial(base, codigo) {
+  var u = base + '/inventario/agente';
+  if (typeof codigo === 'string' && RE_CODIGO_SEDE.test(codigo)) {
+    u += '#sede=' + encodeURIComponent(codigo);
+  }
+  return u;
+}
+
+/**
+ * Abre el analisis en una pestana nueva.
+ *
+ * `noopener` para que la pestana nueva no reciba una referencia a esta: sin el,
+ * la pagina de destino podria manipular este documento por `window.opener`.
+ *
+ * No llama a ninguna API, no crea conversacion y no envia ninguna consulta.
+ * Abrir una pestana no es consentir un gasto; quien decide es la persona, con
+ * el boton de enviar del otro lado.
+ */
+function analizarConIA() {
+  var sede = sucursalGlobal();
+  var destino = urlAgenteComercial(BASE_AGENTE_COMERCIAL, sede ? sede.codigo : null);
+  window.open(destino, '_blank', 'noopener');
+}
+
+/** Donde se recuerda la sede elegida. sessionStorage: muere con la pestana. */
+var CLAVE_SUC_GLOBAL = 'fc_suc_global';
+
+/**
+ * La URL de alertas. `tipos` se omite cuando no se pasa: sin filtro de tipo el
+ * servidor devuelve `countsByType` de TODOS los tipos presentes, que es lo que
+ * necesitan los tres contadores.
+ *
+ * Nunca se llama sin `sucursalId`: una consulta sin sede devolveria la red
+ * entera y los contadores dirian algo que no es de la sucursal que se mira.
+ */
+function urlAlertas(base, sucursalId, tipos) {
+  if (!sucursalId) return null;
+  var u = base + '/api/alertas?sucursalId=' + encodeURIComponent(String(sucursalId));
+  if (tipos && tipos.length) u += '&tipos=' + encodeURIComponent(tipos.join(','));
+  return u;
+}
+
+/**
+ * El conteo de un tipo.
+ *
+ * `countsByType` trae SOLO los tipos presentes -- `groupBy` no emite grupos sin
+ * filas--, asi que un tipo ausente vale cero de verdad: el servidor conto sobre
+ * el conjunto completo y no encontro ninguna. Ese cero es un dato, no un hueco,
+ * y por eso se devuelve 0 y no null.
+ */
+function conteoDeTipo(conteos, tipo) {
+  if (!conteos || typeof conteos !== 'object') return null;
+  var v = conteos[tipo];
+  return (typeof v === 'number' && isFinite(v) && v >= 0) ? v : 0;
+}
+
+/**
+ * Como se llama el dinero de cada tipo.
+ *
+ * Un agotado no inmoviliza capital: hace perder margen. Un exceso no hace
+ * perder margen: inmoviliza capital. Llamarlos igual -- "impacto"-- junta dos
+ * magnitudes distintas en una sola columna. Y siempre "estimado": son cifras
+ * calculadas por una regla, no importes contables.
+ */
+function etiquetaDeImpacto(tipo) {
+  if (tipo === 'STOCK_AGOTADO' || tipo === 'STOCK_CRITICO') return 'margen en riesgo estimado';
+  if (tipo === 'STOCK_EXCESIVO') return 'capital inmovilizado estimado';
+  return 'impacto estimado';
+}
+
+/** El importe de un tipo, o null si el servidor no lo informo. */
+function importeDeTipo(impactos, tipo) {
+  if (!impactos || typeof impactos !== 'object') return null;
+  var v = impactos[tipo];
+  return (typeof v === 'number' && isFinite(v) && v >= 0) ? v : null;
+}
+
+function esTipoDeQuiebre(tipo) {
+  return TIPOS_QUIEBRE.indexOf(tipo) !== -1;
+}
+
+/**
+ * La frase de paginacion, y lo que NO dice.
+ *
+ * La cantidad visible es `rowsCount`, nunca `totalCount`: ensenar el total como
+ * si fuera lo mostrado es el mismo error que decia "hay 20 alertas" con 66. Y
+ * con `partial:false` no se insinua que haya mas, porque no hay mas.
+ */
+function frasePaginacion(d) {
+  if (!d || typeof d !== 'object') return '';
+  var filas = (typeof d.rowsCount === 'number' && d.rowsCount >= 0) ? d.rowsCount : null;
+  var total = (typeof d.totalCount === 'number' && d.totalCount >= 0) ? d.totalCount : null;
+  if (filas === null) return '';
+  if (filas === 0) return '';
+  if (d.partial === true && total !== null) {
+    return 'Se muestran ' + filas + ' de ' + total + ' alertas de riesgo de quiebre.';
+  }
+  return filas + (filas === 1 ? ' alerta' : ' alertas') + ' de riesgo de quiebre.';
+}
+
+/**
+ * Los campos de una fila que SE PUEDEN ensenar, y solo esos.
+ *
+ * Es una lista blanca, no una lista negra. La respuesta del servidor trae
+ * ademas `id`, `organizationId`, `clave`, `productoId`, `sucursalId`,
+ * `evidencia` y `notas`: identificadores internos y datos crudos de la regla
+ * que no le dicen nada a quien mira y que no deben acabar en una URL, en una
+ * captura ni en un copiar y pegar. Una lista negra habria dejado pasar el
+ * siguiente campo que alguien anada al modelo.
+ *
+ * Tampoco hay SKU ni nombre de producto: la consulta no incluye la relacion,
+ * asi que ese dato NO baja al navegador. Inventarlo desde `productoId` seria
+ * ensenar un id disfrazado de dato de negocio.
+ */
+function filaDeQuiebre(a) {
+  if (!a || typeof a !== 'object') return null;
+  if (!esTipoDeQuiebre(a.tipo)) return null;
+  return {
+    tipo: a.tipo,
+    severidad: typeof a.severidad === 'string' ? a.severidad : null,
+    estado: typeof a.estado === 'string' ? a.estado : null,
+    causaRaiz: typeof a.causaRaiz === 'string' ? a.causaRaiz : '',
+    unidadesAfectadas: (typeof a.unidadesAfectadas === 'number' && a.unidadesAfectadas >= 0)
+      ? a.unidadesAfectadas : null,
+    impactoEstimado: (typeof a.impactoEstimado === 'number' && a.impactoEstimado >= 0)
+      ? a.impactoEstimado : null,
+    accionSugerida: typeof a.accionSugerida === 'string' ? a.accionSugerida : '',
+  };
+}
+
+/**
+ * El estado de salud, a partir del EXITO HTTP y no de que hubiera respuesta.
+ *
+ * `/health` devuelve 503 con un JSON perfectamente valido cuando Postgres no
+ * responde. Mirando solo si la promesa resolvia, el indicador decia "Conectado"
+ * con la base caida: mentia en la direccion tranquilizadora, que es la peor.
+ */
+function textoDeSalud(ok) {
+  return ok ? 'Conectado' : 'Sin conexión';
+}
+
+/** La sede elegida: { id, codigo, etiqueta } o null. */
+function sucursalGlobal() {
+  var el = document.getElementById('suc-global');
+  if (!el || !el.value) return null;
+  var op = el.options[el.selectedIndex];
+  return {
+    id: parseInt(el.value, 10),
+    codigo: op ? (op.getAttribute('data-codigo') || '') : '',
+    etiqueta: op ? op.textContent : '',
+  };
+}
+
+/**
+ * Rellena el selector global y restaura lo recordado.
+ *
+ * El `value` es el id interno; el codigo de negocio va en `data-codigo`, en una
+ * propiedad aparte y a proposito: son dos cosas distintas y mezclarlas es como
+ * se acaba ensenando un id en pantalla o metiendolo en un enlace.
+ */
+async function montarSucursalGlobal() {
+  var el = document.getElementById('suc-global');
+  if (!el) return;
+  var lista = await cargarSucursales();
+  if (!lista) return;  // el aviso de sucursales ya lo pone fillSucursales
+  el.innerHTML = '<option value="">Seleccione una sucursal</option>' +
+    lista.map(function (s) {
+      return '<option value="' + s.id + '" data-codigo="' + esc(s.codigo) + '">' +
+        esc(s.codigo) + ' – ' + esc(s.nombre) + '</option>';
+    }).join('');
+
+  // Restaurar. Si lo recordado ya no existe -- otra base, otro seed-- se vuelve
+  // al placeholder sin ruido: un id invalido no debe dejar la pantalla a medias.
+  var recordado = null;
+  try { recordado = sessionStorage.getItem(CLAVE_SUC_GLOBAL); } catch (e) { recordado = null; }
+  if (recordado && lista.some(function (s) { return String(s.id) === String(recordado); })) {
+    el.value = recordado;
+    cargarAlertasDeSede();
+  } else {
+    if (recordado) { try { sessionStorage.removeItem(CLAVE_SUC_GLOBAL); } catch (e) {} }
+    pintarAlertasNeutral();
+  }
+}
+
+/**
+ * Al cambiar de sede.
+ *
+ * ── Por que NO se propaga a los selectores de escritura ────────────────────
+ *
+ * Se propaga a `search-suc`, que solo busca. NO se propaga a `a-suc`, `v-suc`,
+ * `pos-suc`, `compra-suc` ni `c-sucursal`, y no es por pereza: son campos de
+ * formularios que ESCRIBEN. Cambiarles el valor por detras significa que una
+ * venta, un ajuste o una compra se irian a una sede que el usuario no eligio en
+ * ese formulario. Este repositorio ya tiene una prueba de regresion por
+ * exactamente ese fallo -- el dashboard llevaba sedes cableadas y una venta se
+ * mostraba en una sede descontando stock de otra--, y `a-suc` ni siquiera tiene
+ * opcion neutra justamente para obligar a decirlo.
+ *
+ * Nada de esto dispara una busqueda, una venta ni una escritura: solo recarga
+ * las alertas, que son de lectura.
+ */
+function cambiarSucursalGlobal() {
+  var sede = sucursalGlobal();
+  try {
+    if (sede) sessionStorage.setItem(CLAVE_SUC_GLOBAL, String(sede.id));
+    else sessionStorage.removeItem(CLAVE_SUC_GLOBAL);
+  } catch (e) {}
+
+  var busqueda = document.getElementById('search-suc');
+  if (busqueda) busqueda.value = sede ? String(sede.id) : '';
+
+  if (sede) cargarAlertasDeSede();
+  else pintarAlertasNeutral();
+}
+
+function pintarAlertasNeutral() {
+  var n = document.getElementById('alertas-neutral');
+  var c = document.getElementById('alertas-cuerpo');
+  var e = document.getElementById('alertas-error');
+  var s = document.getElementById('alertas-sede');
+  if (n) n.style.display = '';
+  if (c) c.style.display = 'none';
+  if (e) e.style.display = 'none';
+  if (s) s.textContent = '';
+}
+
+function pintarAlertasError() {
+  var n = document.getElementById('alertas-neutral');
+  var c = document.getElementById('alertas-cuerpo');
+  var e = document.getElementById('alertas-error');
+  if (n) n.style.display = 'none';
+  if (c) c.style.display = 'none';
+  if (e) {
+    // Mensaje fijo. Ni la URL, ni el codigo de estado, ni el texto del error:
+    // cualquiera de los tres puede llevar informacion del despliegue.
+    e.textContent = 'No fue posible cargar las alertas de esta sucursal.';
+    e.style.display = '';
+  }
+}
+
+/**
+ * Las alertas de la sede: DOS peticiones, y las dos hacen falta.
+ *
+ *   1. Sin filtro de tipo -> `countsByType` de todos los tipos, para los tres
+ *      contadores. Con el filtro puesto, `STOCK_EXCESIVO` no apareceria en los
+ *      conteos y su contador diria cero habiendo decenas.
+ *   2. Con `tipos=STOCK_AGOTADO,STOCK_CRITICO` -> las filas de la tabla, y su
+ *      propia paginacion honesta, que es la de las alertas de quiebre y no la
+ *      del conjunto.
+ *
+ * Filtrar en el navegador la pagina de la primera no serviria: seria un
+ * subconjunto de una pagina, y no habria forma de decir cuantas hay de verdad.
+ */
+async function cargarAlertasDeSede() {
+  var sede = sucursalGlobal();
+  if (!sede) { pintarAlertasNeutral(); return; }
+
+  var urlConteos = urlAlertas(API, sede.id, null);
+  var urlQuiebre = urlAlertas(API, sede.id, TIPOS_QUIEBRE);
+  if (!urlConteos || !urlQuiebre) { pintarAlertasNeutral(); return; }
+
+  try {
+    var res = await Promise.all([
+      fetch(urlConteos, { headers: authHeaders() }),
+      fetch(urlQuiebre, { headers: authHeaders() }),
+    ]);
+    if (!res[0].ok || !res[1].ok) throw new Error('alertas no disponibles');
+    var conteos = await res[0].json();
+    var quiebre = await res[1].json();
+    pintarAlertas(sede, conteos, quiebre);
+  } catch (err) {
+    pintarAlertasError();
+  }
+}
+
+function pintarAlertas(sede, conteos, quiebre) {
+  var n = document.getElementById('alertas-neutral');
+  var c = document.getElementById('alertas-cuerpo');
+  var e = document.getElementById('alertas-error');
+  if (n) n.style.display = 'none';
+  if (e) e.style.display = 'none';
+  if (c) c.style.display = '';
+
+  // El CODIGO de la sede, no su id.
+  var s = document.getElementById('alertas-sede');
+  if (s) s.textContent = sede.codigo ? 'Sucursal ' + sede.codigo : '';
+
+  var porTipo = conteos && conteos.countsByType;
+  var impactos = conteos && conteos.impactByType;
+  var cajas = [
+    ['STOCK_AGOTADO', 'kpi-agotado'],
+    ['STOCK_CRITICO', 'kpi-critico'],
+    ['STOCK_EXCESIVO', 'kpi-exceso'],
+  ];
+  for (var i = 0; i < cajas.length; i++) {
+    var tipo = cajas[i][0], base = cajas[i][1];
+    var valor = conteoDeTipo(porTipo, tipo);
+    var elV = document.getElementById(base);
+    if (elV) elV.textContent = valor === null ? '—' : fmt(valor);
+    var importe = importeDeTipo(impactos, tipo);
+    var elI = document.getElementById(base + '-imp');
+    if (elI) {
+      elI.textContent = importe === null
+        ? ''
+        : '$' + fmt(importe) + ' ' + etiquetaDeImpacto(tipo);
+    }
+  }
+
+  var p = document.getElementById('quiebre-paginacion');
+  if (p) p.textContent = frasePaginacion(quiebre);
+
+  var cuerpo = document.getElementById('quiebre-body');
+  if (!cuerpo) return;
+  var filas = ((quiebre && quiebre.data) || [])
+    .map(filaDeQuiebre)
+    .filter(function (f) { return f !== null; });
+
+  if (!filas.length) {
+    cuerpo.innerHTML = '<tr><td colspan="7" style="text-align:center; padding:2rem; color:var(--muted); font-size:13px;">' +
+      'No hay alertas de agotado o stock crítico para esta sucursal.</td></tr>';
+    return;
+  }
+
+  cuerpo.innerHTML = filas.map(function (f) {
+    return '<tr>' +
+      '<td>' + esc(f.tipo) + '</td>' +
+      '<td>' + esc(f.severidad || '—') + '</td>' +
+      '<td>' + esc(f.estado || '—') + '</td>' +
+      '<td style="max-width:320px;">' + esc(f.causaRaiz) + '</td>' +
+      '<td>' + (f.unidadesAfectadas === null ? '—' : fmt(f.unidadesAfectadas)) + '</td>' +
+      '<td>' + (f.impactoEstimado === null ? '—'
+        : '$' + fmt(f.impactoEstimado) + '<br><span style="font-size:10px;color:var(--muted);">' +
+          esc(etiquetaDeImpacto(f.tipo)) + '</span>') + '</td>' +
+      '<td style="max-width:280px;">' + esc(f.accionSugerida) +
+        '<br><span style="font-size:10px;color:var(--muted);">propuesta, requiere revisión</span></td>' +
+      '</tr>';
+  }).join('');
+}
+
+async function fillClientesSelect(id){
+  try{ const r=await fetch(API+'/api/clientes?limite=50', { headers: authHeaders() }); const d=await r.json();
+    document.getElementById(id).innerHTML='<option value="">Sin cliente</option>'+(d.data||[]).map(c=>'<option value="'+c.id+'">'+esc(c.nombre)+'</option>').join('');
+  }catch(e){}
+}
+
+// ── POS (MÓD 06) ─────────────────────────────────────────────────────────────────
+let posTicket = [];
+async function posInit(){ await fillSucursales('pos-suc'); fillClientesSelect('pos-cliente'); posRenderTicket(); posLoadHoy(); }
+async function posAddLinea(){
+  const sku=document.getElementById('pos-sku').value.trim();
+  const cant=parseInt(document.getElementById('pos-cant').value)||0;
+  const res=document.getElementById('pos-result'); res.className='result-box';
+  if(!sku||cant<1){ toast('SKU y cantidad válidos', false); return; }
+  try{
+    const r=await fetch(API+'/api/stock/'+encodeURIComponent(sku), { headers: authHeaders() });
+    if(!r.ok){ toast('SKU no encontrado', false); return; }
+    const p=await r.json();
+    posTicket.push({ sku:p.sku, nombre:p.nombre, cantidad:cant, precio:p.precio });
+    document.getElementById('pos-sku').value=''; document.getElementById('pos-cant').value='1';
+    posRenderTicket();
+  }catch(e){ toast('Error de conexión', false); }
+}
+function posDelLinea(i){ posTicket.splice(i,1); posRenderTicket(); }
+function posRenderTicket(){
+  const b=document.getElementById('pos-ticket');
+  if(!posTicket.length){ b.innerHTML='<tr><td colspan="6" style="text-align:center;color:var(--muted);">Ticket vacío</td></tr>'; document.getElementById('pos-total').textContent='0.00'; return; }
+  let total=0;
+  b.innerHTML=posTicket.map((l,i)=>{ const sub=l.cantidad*l.precio; total+=sub; return '<tr><td class="sku">'+esc(l.sku)+'</td><td>'+esc(l.nombre)+'</td><td>'+l.cantidad+'</td><td>$'+l.precio.toFixed(2)+'</td><td>$'+sub.toFixed(2)+'</td><td><button class="icon-btn" onclick="posDelLinea('+i+')">&#128465;</button></td></tr>'; }).join('');
+  document.getElementById('pos-total').textContent=total.toFixed(2);
+}
+async function posRegistrar(){
+  const res=document.getElementById('pos-result');
+  if(!posTicket.length){ res.className='result-box error active'; res.textContent='El ticket está vacío'; return; }
+  const sucRaw=document.getElementById('pos-suc').value;
+      if(!SUCURSALES || !sucursalValida(sucRaw) || sucRaw===''){
+        res.className='result-box error active';
+        res.textContent = sucursalesError || 'Selecciona una sucursal valida antes de registrar la venta.';
+        return;
+      }
+      const suc=parseInt(sucRaw);
+  const cli=document.getElementById('pos-cliente').value;
+  const btn=document.getElementById('pos-btn'); btn.disabled=true; btn.textContent='Procesando...';
+  let ok=0, fail=0;
+  for(const l of posTicket){
+    const body={ sku:l.sku, cantidad:l.cantidad, sucursalId:suc, origen:'POS' };
+    if(cli) body.clienteId=parseInt(cli);
+    try{ const r=await fetch(API+'/api/vender',{method:'POST',headers:Object.assign({'Content-Type':'application/json'},authHeaders()),body:JSON.stringify(body)}); r.ok?ok++:fail++; }catch(e){ fail++; }
+  }
+  btn.disabled=false; btn.textContent='Registrar venta';
+  res.className='result-box '+(fail?'error':'success')+' active';
+  res.textContent='Venta POS: '+ok+' línea(s) registradas'+(fail?', '+fail+' fallaron (¿stock?)':'');
+  toast('POS: '+ok+' registradas', !fail);
+  posTicket=[]; posRenderTicket(); posLoadHoy();
+}
+async function posLoadHoy(){
+  const b=document.getElementById('pos-hoy');
+  try{
+    const r=await fetch(API+'/api/ventas/pos', { headers: authHeaders() }); const d=await r.json();
+    const v=d.ventas||[];
+    b.innerHTML=v.length? v.map(x=>'<tr><td>'+new Date(x.createdAt).toLocaleTimeString('es-CO')+'</td><td class="sku">'+esc(x.sku)+'</td><td>'+esc(x.sucursal)+'</td><td>'+esc(x.cliente||'—')+'</td><td>'+x.cantidad+'</td><td>$'+Number(x.total).toFixed(2)+'</td></tr>').join('') : '<tr><td colspan="6" style="text-align:center;color:var(--muted);">Sin ventas POS hoy</td></tr>';
+  }catch(e){ b.innerHTML='<tr><td colspan="6" style="text-align:center;color:var(--danger);">Error</td></tr>'; }
+}
+
+// ── Compras y proveedores (MÓD 05) ───────────────────────────────────────────────
+let compraLineas=[];
+async function loadComprasView(){ await fillSucursales('compra-suc'); await loadProveedoresSelect(); compraRenderLineas(); loadCompras(); }
+async function loadProveedoresSelect(){
+  try{ const r=await fetch(API+'/api/proveedores', { headers: authHeaders() }); const d=await r.json();
+    document.getElementById('compra-prov').innerHTML=(d.data||[]).map(p=>'<option value="'+p.id+'">'+esc(p.nombre)+'</option>').join('')||'<option value="">(crea un proveedor)</option>';
+  }catch(e){}
+}
+async function crearProveedor(){
+  const box=document.getElementById('prov-result');
+  const nombre=document.getElementById('prov-nombre').value.trim();
+  if(!nombre){ box.className='result-box error active'; box.textContent='Nombre obligatorio'; return; }
+  try{
+    const r=await fetch(API+'/api/proveedores',{method:'POST',headers:Object.assign({'Content-Type':'application/json'},authHeaders()),body:JSON.stringify({nombre,contacto:document.getElementById('prov-contacto').value.trim()})});
+    const d=await r.json();
+    if(!r.ok){ box.className='result-box error active'; box.textContent=d.error||'Error (¿sesión ADMIN/COMPRAS?)'; return; }
+    box.className='result-box success active'; box.textContent=d.mensaje;
+    document.getElementById('prov-nombre').value=''; document.getElementById('prov-contacto').value='';
+    loadProveedoresSelect();
+  }catch(e){ box.className='result-box error active'; box.textContent='Error de conexión'; }
+}
+function compraAddLinea(){
+  const sku=document.getElementById('compra-sku').value.trim();
+  const cant=parseInt(document.getElementById('compra-cant').value)||0;
+  const costo=parseFloat(document.getElementById('compra-costo').value)||0;
+  if(!sku||cant<1){ toast('SKU y cantidad válidos', false); return; }
+  compraLineas.push({sku,cantidad:cant,costoUnitario:costo});
+  document.getElementById('compra-sku').value=''; document.getElementById('compra-cant').value='1'; document.getElementById('compra-costo').value='0';
+  compraRenderLineas();
+}
+function compraDelLinea(i){ compraLineas.splice(i,1); compraRenderLineas(); }
+function compraRenderLineas(){
+  const b=document.getElementById('compra-lineas');
+  b.innerHTML=compraLineas.length? compraLineas.map((l,i)=>'<tr><td class="sku">'+esc(l.sku)+'</td><td>'+l.cantidad+'</td><td>$'+l.costoUnitario.toFixed(2)+'</td><td><button class="icon-btn" onclick="compraDelLinea('+i+')">&#128465;</button></td></tr>').join('') : '<tr><td colspan="4" style="text-align:center;color:var(--muted);">Sin líneas</td></tr>';
+}
+async function crearCompra(){
+  const box=document.getElementById('compra-result');
+  if(!compraLineas.length){ box.className='result-box error active'; box.textContent='Agrega al menos una línea'; return; }
+  const proveedorId=parseInt(document.getElementById('compra-prov').value);
+  const sucursalId=parseInt(document.getElementById('compra-suc').value);
+  if(!proveedorId){ box.className='result-box error active'; box.textContent='Selecciona un proveedor'; return; }
+  try{
+    const r=await fetch(API+'/api/compras',{method:'POST',headers:Object.assign({'Content-Type':'application/json'},authHeaders()),body:JSON.stringify({proveedorId,sucursalId,lineas:compraLineas})});
+    const d=await r.json();
+    if(!r.ok){ box.className='result-box error active'; box.textContent=d.error||'Error (¿sesión ADMIN/COMPRAS?)'; return; }
+    box.className='result-box success active'; box.textContent=d.mensaje+' (total $ '+d.orden.total+')';
+    compraLineas=[]; compraRenderLineas(); loadCompras();
+  }catch(e){ box.className='result-box error active'; box.textContent='Error de conexión'; }
+}
+async function loadCompras(){
+  const b=document.getElementById('compras-body');
+  try{
+    const r=await fetch(API+'/api/compras', { headers: authHeaders() }); const d=await r.json();
+    const o=d.data||[];
+    b.innerHTML=o.length? o.map(x=>'<tr><td>'+x.id+'</td><td>'+esc(x.proveedor)+'</td><td>'+esc(x.sucursal)+'</td><td>$'+Number(x.total).toFixed(2)+'</td><td><span class="badge '+(x.estado==='RECIBIDA'?'badge-ok':'badge-low')+'">'+x.estado+'</span></td><td>'+new Date(x.createdAt).toLocaleDateString('es-CO')+'</td><td>'+(x.estado==='PENDIENTE'?'<button class="btn btn-teal" style="padding:3px 8px;font-size:11px;" onclick="recibirCompra('+x.id+')">Recibir</button>':'—')+'</td></tr>').join('') : '<tr><td colspan="7" style="text-align:center;color:var(--muted);">Sin órdenes</td></tr>';
+  }catch(e){ b.innerHTML='<tr><td colspan="7" style="text-align:center;color:var(--danger);">Error</td></tr>'; }
+}
+async function recibirCompra(id){
+  if(!confirm('¿Recibir esta orden? Aumentará el stock de la sucursal.')) return;
+  try{
+    const r=await fetch(API+'/api/compras/'+id+'/recibir',{method:'POST',headers:authHeaders()});
+    const d=await r.json();
+    toast(r.ok?d.mensaje:(d.error||'Error (¿sesión ADMIN/COMPRAS?)'), r.ok);
+    if(r.ok) loadCompras();
+  }catch(e){ toast('Error de conexión', false); }
+}
+
+// ── Reportes (MÓD 03) ────────────────────────────────────────────────────────────
+async function loadReportes(){
+  try{
+    const r=await fetch(API+'/api/reportes/inventario', { headers: authHeaders() }); const d=await r.json();
+    document.getElementById('rep-rotacion').innerHTML=(d.rotacion||[]).map(x=>'<tr><td class="sku">'+esc(x.sku)+'</td><td>'+esc(x.nombre)+'</td><td>'+x.vendidas+'</td><td>'+x.stockActual+'</td><td>'+(x.rotacion??'—')+'</td></tr>').join('')||'<tr><td colspan="5" style="text-align:center;color:var(--muted);">Sin datos</td></tr>';
+    document.getElementById('rep-valorizado').innerHTML=(d.stockValorizado||[]).map(x=>'<tr><td>'+esc(x.sucursal)+'</td><td>'+x.unidades+'</td><td>$'+Number(x.valor).toFixed(2)+'</td></tr>').join('')||'<tr><td colspan="3" style="text-align:center;color:var(--muted);">Sin datos</td></tr>';
+  }catch(e){}
+  try{
+    const r=await fetch(API+'/api/reportes/clientes', { headers: authHeaders() }); const d=await r.json();
+    document.getElementById('rep-clientes').innerHTML=(d.topClientes||[]).map(x=>'<tr><td>'+esc(x.nombre)+'</td><td>'+esc(x.tipo||'—')+'</td><td>'+x.compras+'</td><td>$'+Number(x.monto).toFixed(2)+'</td></tr>').join('')||'<tr><td colspan="4" style="text-align:center;color:var(--muted);">Sin datos</td></tr>';
+  }catch(e){}
+  loadReporteEjecutivo();
+}
+async function loadReporteEjecutivo(){
+  const note=document.getElementById('rep-ejec-note');
+  const qs=new URLSearchParams();
+  const desde=document.getElementById('rep-desde').value; const hasta=document.getElementById('rep-hasta').value;
+  if(desde) qs.set('desde',desde); if(hasta) qs.set('hasta',hasta); qs.set('agrupacion',document.getElementById('rep-agr').value);
+  try{
+    const r=await fetch(API+'/api/reportes/ejecutivo?'+qs.toString(),{headers:authHeaders()});
+    if(r.status===401||r.status===403){ note.textContent='El reporte ejecutivo (KPIs de rango) requiere sesión ADMIN.'; document.getElementById('rep-k-ventas').textContent='—'; document.getElementById('rep-k-unidades').textContent='—'; document.getElementById('rep-k-monto').textContent='—'; return; }
+    const d=await r.json();
+    note.textContent='Rango aplicado: '+(d.rango.desde||'inicio')+' → '+(d.rango.hasta||'hoy')+' ('+d.rango.agrupacion+')';
+    document.getElementById('rep-k-ventas').textContent=d.totales.ventas;
+    document.getElementById('rep-k-unidades').textContent=fmt(d.totales.unidades);
+    document.getElementById('rep-k-monto').textContent='$'+Number(d.totales.monto).toFixed(2);
+  }catch(e){}
+}
+
+// ── Agente IA ────────────────────────────────────────────────────────────────────
+let agenteReady=false;
+function agenteInit(){ if(!agenteReady){ agenteReady=true; } document.getElementById('agente-input').focus(); }
+function agenteAppend(rol, texto){
+  const c=document.getElementById('agente-chat');
+  const color=rol==='user'?'var(--navy)':'var(--teal)';
+  const who=rol==='user'?'Tú':'Agente';
+  c.innerHTML+='<div style="margin:8px 0;"><strong style="color:'+color+';">'+who+':</strong> '+esc(texto)+'</div>';
+  c.scrollTop=c.scrollHeight;
+}
+async function agentePreguntar(){
+  const inp=document.getElementById('agente-input'); const msg=inp.value.trim();
+  if(!msg) return;
+  agenteAppend('user',msg); inp.value='';
+  const btn=document.getElementById('agente-btn'); btn.disabled=true; btn.textContent='...';
+  try{
+    const r=await fetch(API+'/api/agente',{method:'POST',headers:Object.assign({'Content-Type':'application/json'},authHeaders()),body:JSON.stringify({mensaje:msg})});
+    if(r.status===429){ agenteAppend('agente','Límite de consultas alcanzado. Espera un momento antes de volver a preguntar.'); }
+    else if(r.status===401){ agenteAppend('agente','Inicia sesión (pestaña Usuarios) para usar el Agente IA.'); }
+    else {
+      const d=await r.json();
+      if(!r.ok){ agenteAppend('agente', d.error||'Error'); }
+      // 202: el turno tarda mas que el umbral y CONTINUA en segundo plano. El
+      // cuerpo trae un identificador de tarea y un mensaje provisional; la
+      // respuesta real hay que ir a recogerla. Sin esto el chat se quedaba con
+      // el "estoy preparando el asistente" para siempre.
+      else if(d.tareaId){ agenteAppend('agente', d.respuesta); await agenteEsperarTarea(d.tareaId); }
+      else { agenteAppend('agente', d.respuesta); }
+    }
+  }catch(e){ agenteAppend('agente','Error de conexión'); }
+  btn.disabled=false; btn.textContent='Enviar';
+}
+
+/**
+ * Recoge el resultado de un turno asincrono.
+ *
+ * El modelo corre en CPU y una consulta con herramientas puede tardar varios
+ * minutos, asi que el limite es generoso. Se consulta cada 3 s: mas a menudo
+ * solo anade peticiones sin acelerar nada, porque quien manda es el modelo.
+ */
+async function agenteEsperarTarea(id){
+  const INTERVALO_MS=3000, MAX_INTENTOS=300;   // hasta 15 minutos
+  const aviso=document.createElement('div');
+  aviso.style.cssText='margin:8px 0;color:var(--muted);font-size:13px;';
+  document.getElementById('agente-chat').appendChild(aviso);
+  const t0=Date.now();
+
+  for(let i=0;i<MAX_INTENTOS;i++){
+    await new Promise(r=>setTimeout(r,INTERVALO_MS));
+    aviso.textContent='Pensando… '+Math.round((Date.now()-t0)/1000)+' s';
+    let d;
+    try{
+      const r=await fetch(API+'/api/agente/tareas/'+encodeURIComponent(id),{headers:authHeaders()});
+      if(r.status===404){ aviso.remove(); agenteAppend('agente','La consulta expiró. Vuelve a preguntar.'); return; }
+      if(!r.ok) continue;            // un fallo puntual de red no aborta la espera
+      d=await r.json();
+    }catch(e){ continue; }
+
+    if(d.estado==='PREPARANDO'||d.estado==='PROCESANDO') continue;
+
+    aviso.remove();
+    if(d.estado==='COMPLETADA'){
+      agenteAppend('agente', d.respuesta||'(sin respuesta)');
+      // Las herramientas usadas se muestran: es la prueba de que la cifra sale
+      // de la base y no de la imaginacion del modelo.
+      if(d.skills&&d.skills.length) agenteAppend('agente','Consultó: '+d.skills.join(', '));
+    }
+    else if(d.estado==='CANCELADA') agenteAppend('agente','Consulta cancelada.');
+    else agenteAppend('agente','No se pudo completar la consulta.');
+    return;
+  }
+  aviso.remove();
+  agenteAppend('agente','La consulta está tardando demasiado. Sigue en curso; vuelve a preguntar en un momento.');
+}
+
+function stockBadge(stocks) {
+  const total = stocks.reduce((a,s) => a + s.cantidad, 0);
+  if(total === 0) return '<span class="badge badge-out">Sin stock</span>';
+  if(total < 20) return '<span class="badge badge-low">Stock bajo</span>';
+  return '<span class="badge badge-ok">En stock</span>';
+}
+
+function fmt(n) { return new Intl.NumberFormat('es-CO').format(n); }
+
+async function dashSearch() {
+  const q = document.getElementById('dash-search').value.trim();
+  if(!q) return;
+  const tbody = document.getElementById('dash-tbody');
+  tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;padding:1.5rem;color:var(--muted)">Buscando...</td></tr>';
+  try {
+    const r = await fetch(API + '/api/buscar?buscar=' + encodeURIComponent(q) + '&limite=8', { headers: authHeaders() });
+    const d = await r.json();
+    if(!d.data.length) {
+      tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;padding:2rem;color:var(--muted)">Sin resultados para "' + q + '"</td></tr>';
+      return;
+    }
+    tbody.innerHTML = d.data.map(p => {
+      const total = p.stocks.reduce((a,s)=>a+s.cantidad,0);
+      const suc = p.stocks.filter(s=>s.cantidad>0).length;
+      return '<tr>' +
+        '<td class="sku">' + esc(p.sku) + '</td>' +
+        '<td style="font-weight:500;">' + esc(p.nombre) + '</td>' +
+        '<td>$ ' + fmt(p.costo) + '</td>' +
+        '<td style="color:var(--teal);font-weight:500;">$ ' + fmt(p.precio) + '</td>' +
+        '<td>' + total + ' u.</td>' +
+        '<td>' + stockBadge(p.stocks) + '</td>' +
+      '</tr>';
+    }).join('');
+  } catch(e) {
+    tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;padding:1.5rem;color:var(--danger)">Error: API no responde. Inicia el servidor con npm run dev</td></tr>';
+  }
+}
+
+async function buscarProductos(page=1) {
+  currentPage = page;
+  const q = document.getElementById('search-input').value.trim();
+  const suc = document.getElementById('search-suc').value;
+  const limit = document.getElementById('search-limit').value;
+  const tbody = document.getElementById('search-tbody');
+  tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;padding:2rem;color:var(--muted)">Cargando...</td></tr>';
+  let url = API + '/api/buscar?buscar=' + encodeURIComponent(q) + '&limite=' + limit + '&pagina=' + page;
+  if(suc) url += '&sucursal=' + suc;
+  try {
+    const r = await fetch(url);
+    const d = await r.json();
+    document.getElementById('search-count').textContent = d.total + ' productos encontrados (pág. ' + page + '/' + d.totalPaginas + ')';
+    if(!d.data.length) {
+      tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;padding:2rem;color:var(--muted)">Sin resultados</td></tr>';
+      renderPagination(0,0,1);
+      return;
+    }
+    tbody.innerHTML = d.data.map(p => {
+      const sTotal = p.stocks.reduce((a,s)=>a+s.cantidad,0);
+      const sucC = p.stocks.filter(s=>s.cantidad>0).length;
+      const margen = p.costo > 0 ? Math.round(((p.precio-p.costo)/p.costo)*100) : 0;
+      return '<tr>' +
+        '<td class="sku">' + esc(p.sku) + '</td>' +
+        '<td style="font-weight:500;max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' + esc(p.nombre) + '</td>' +
+        '<td>$ ' + fmt(p.costo) + '</td>' +
+        '<td style="color:var(--teal);font-weight:500;">$ ' + fmt(p.precio) + '</td>' +
+        '<td><span class="badge badge-ok">+' + margen + '%</span></td>' +
+        '<td>' + sucC + '/10 sedes &bull; ' + sTotal + ' u.</td>' +
+        '<td><div class="actions">' +
+          '<button class="icon-btn" onclick="cargarStockSKU(\'' + p.sku + '\')" title="Ver stock">&#128202;</button>' +
+          '<button class="icon-btn" onclick="cargarVentaSKU(\'' + p.sku + '\')" title="Vender">&#128722;</button>' +
+        '</div></td>' +
+      '</tr>';
+    }).join('');
+    renderPagination(d.total, parseInt(limit), d.totalPaginas);
+  } catch(e) {
+    tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;padding:1.5rem;color:var(--danger)">Error conectando con la API</td></tr>';
+  }
+}
+
+function renderPagination(total, limit, totalPages) {
+  const cont = document.getElementById('search-pagination');
+  if(totalPages <= 1) { cont.innerHTML=''; return; }
+  let html = '<span class="page-info">Página ' + currentPage + ' de ' + totalPages + '</span>';
+  if(currentPage > 1) html += '<button class="page-btn" onclick="buscarProductos(' + (currentPage-1) + ')">&#8592; Ant</button>';
+  const start = Math.max(1, currentPage-2);
+  const end = Math.min(totalPages, currentPage+2);
+  for(let i=start; i<=end; i++) html += '<button class="page-btn' + (i===currentPage?' active':'') + '" onclick="buscarProductos('+i+')">'+i+'</button>';
+  if(currentPage < totalPages) html += '<button class="page-btn" onclick="buscarProductos(' + (currentPage+1) + ')">Sig &#8594;</button>';
+  cont.innerHTML = html;
+}
+
+function cargarStockSKU(sku) {
+  document.getElementById('stock-sku-input').value = sku;
+  showPage('stock');
+  document.querySelectorAll('.nav-item').forEach((n,i) => { if(i===2) n.classList.add('active'); });
+  verStock();
+}
+
+function cargarVentaSKU(sku) {
+  document.getElementById('v-sku').value = sku;
+  showPage('vender');
+  document.querySelectorAll('.nav-item').forEach((n,i) => { if(i===3) n.classList.add('active'); });
+}
+
+async function verStock() {
+  const sku = document.getElementById('stock-sku-input').value.trim();
+  if(!sku) { toast('Ingresa un SKU', false); return; }
+  const cont = document.getElementById('stock-result');
+  cont.innerHTML = '<p style="color:var(--muted);font-size:14px;">Consultando...</p>';
+  try {
+    const r = await fetch(API + '/api/stock/' + encodeURIComponent(sku), { headers: authHeaders() });
+    const d = await r.json();
+    if(d.error) { cont.innerHTML = '<p style="color:var(--danger);font-size:14px;">' + d.error + '</p>'; return; }
+    const maxStock = Math.max(...d.porSucursal.map(s=>s.cantidad), 1);
+    cont.innerHTML =
+      '<div style="background:var(--white);border:1px solid var(--border);border-radius:12px;padding:1.25rem;margin-bottom:1rem;max-width:600px;">' +
+        '<p style="font-weight:500;font-size:16px;">' + esc(d.nombre) + '</p>' +
+        '<p class="sku" style="margin:4px 0 12px;">' + d.sku + '</p>' +
+        '<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;">' +
+          '<div><p style="font-size:11px;color:var(--muted);text-transform:uppercase;">Costo</p><p style="font-size:18px;font-weight:600;">$ ' + fmt(d.costo) + '</p></div>' +
+          '<div><p style="font-size:11px;color:var(--muted);text-transform:uppercase;">Precio venta</p><p style="font-size:18px;font-weight:600;color:var(--teal);">$ ' + fmt(d.precio) + '</p></div>' +
+          '<div><p style="font-size:11px;color:var(--muted);text-transform:uppercase;">Stock total</p><p style="font-size:18px;font-weight:600;">' + d.stockTotal + ' u.</p></div>' +
+        '</div>' +
+      '</div>' +
+      '<p style="font-size:13px;font-weight:500;color:var(--muted);margin-bottom:0.75rem;text-transform:uppercase;letter-spacing:0.5px;">Stock por sucursal</p>' +
+      '<div class="stock-grid">' +
+        d.porSucursal.map(s => {
+          const pct = Math.round((s.cantidad / maxStock) * 100);
+          const color = s.cantidad===0 ? '#E24B4A' : s.cantidad < 20 ? '#EF9F27' : '#1D9E75';
+          return '<div class="stock-card">' +
+            '<span class="stock-card-name">' + s.codigo + '</span>' +
+            '<span class="stock-card-qty">' + s.cantidad + '</span>' +
+            '<span class="stock-card-suc">' + s.sucursal + '</span>' +
+            '<div class="stock-bar"><div class="stock-bar-fill" style="width:' + pct + '%;background:' + color + ';"></div></div>' +
+          '</div>';
+        }).join('') +
+      '</div>';
+  } catch(e) {
+    cont.innerHTML = '<p style="color:var(--danger);font-size:14px;">Error conectando con la API</p>';
+  }
+}
+
+// Puebla el selector de cliente del formulario de venta (opcional).
+async function loadClientesSelect(){
+  const sel = document.getElementById('v-cliente');
+  const prev = sel.value;
+  try{
+    const r = await fetch(API + '/api/clientes?limite=50', { headers: authHeaders() });
+    const d = await r.json();
+    sel.innerHTML = '<option value="">Sin cliente</option>' +
+      (d.data||[]).map(c => '<option value="' + c.id + '">' + esc(c.nombre) + '</option>').join('');
+    sel.value = prev;
+  }catch(e){ /* si falla, queda "Sin cliente" y la venta funciona igual */ }
+}
+
+async function registrarVenta() {
+  const sku = document.getElementById('v-sku').value.trim();
+  const cant = parseInt(document.getElementById('v-cant').value);
+  const suc = document.getElementById('v-suc').value;
+  const btn = document.getElementById('btn-vender');
+  const res = document.getElementById('venta-result');
+  if(!sku || !cant || cant < 1) { toast('Completa SKU y cantidad', false); return; }
+  btn.innerHTML = '<span class="loader"></span> Procesando...';
+  btn.disabled = true;
+  const cli = document.getElementById('v-cliente').value;
+  const body = { sku, cantidad: cant };
+  if(suc) body.sucursalId = parseInt(suc);
+  if(cli) body.clienteId = parseInt(cli);
+  try {
+    const r = await fetch(API + '/api/vender', { method:'POST', headers:Object.assign({'Content-Type':'application/json'},authHeaders()), body: JSON.stringify(body) });
+    const d = await r.json();
+    if(d.error) {
+      res.className = 'result-box error active';
+      res.innerHTML = d.error;
+      toast(d.error, false);
+    } else {
+      res.className = 'result-box success active';
+      res.innerHTML = '<strong>' + d.mensaje + '</strong><br>' +
+        'Producto: ' + d.producto + '<br>' +
+        'Sucursal: ' + d.sucursal + '<br>' +
+        'Vendidos: ' + d.vendidos + ' u. &bull; Stock anterior: ' + d.stock_anterior + ' &rarr; Nuevo: ' + d.stock_nuevo + '<br>' +
+        '<strong>Total cobrado: $ ' + fmt(d.total_cobrado) + '</strong>';
+      toast('Venta registrada: $ ' + fmt(d.total_cobrado));
+    }
+  } catch(e) {
+    res.className = 'result-box error active';
+    res.textContent = 'Error conectando con la API. ¿Está corriendo el servidor?';
+    toast('Error de conexión', false);
+  }
+  btn.innerHTML = 'Registrar venta';
+  btn.disabled = false;
+}
+
+async function ajustarStock() {
+  const sku = document.getElementById('a-sku').value.trim();
+  const suc = parseInt(document.getElementById('a-suc').value);
+  const cant = parseInt(document.getElementById('a-cant').value);
+  const btn = document.getElementById('btn-ajustar');
+  const res = document.getElementById('ajuste-result');
+  if(!sku || isNaN(cant) || cant < 0) { toast('Completa todos los campos', false); return; }
+  btn.innerHTML = '<span class="loader"></span> Guardando...';
+  btn.disabled = true;
+  try {
+    const r = await fetch(API + '/api/stock/ajustar', { method:'PATCH', headers:Object.assign({'Content-Type':'application/json'},authHeaders()), body: JSON.stringify({sku, sucursalId: suc, cantidad: cant}) });
+    const d = await r.json();
+    if(d.error) {
+      res.className = 'result-box error active';
+      res.textContent = d.error;
+      toast(d.error, false);
+    } else {
+      res.className = 'result-box success active';
+      res.innerHTML = '<strong>' + d.mensaje + '</strong><br>' + esc(d.nombre) + ' &bull; ' + esc(d.sku) + '<br>Stock actualizado a <strong>' + d.stock_nuevo + ' unidades</strong>';
+      toast('Stock actualizado a ' + d.stock_nuevo + ' u.');
+    }
+  } catch(e) {
+    res.className = 'result-box error active';
+    res.textContent = 'Error conectando con la API';
+    toast('Error de conexión', false);
+  }
+  btn.innerHTML = 'Actualizar stock';
+  btn.disabled = false;
+}
+
+/**
+ * Los cuatro indicadores del tablero.
+ *
+ * Cada lectura se clasifica ANTES de tocar un campo. Antes no se miraba `r.ok`,
+ * asi que un 401 devolvia `{error:"..."}` y `d.total.toLocaleString()` lanzaba
+ * un TypeError que el catch convertia en "—": el fallo de sesion se disfrazaba
+ * de "no hay dato".
+ *
+ * Si falta la sesion, la franja global lo dice una vez para toda la pantalla.
+ * Si falla solo esta ruta, el aviso se queda bajo los indicadores.
+ */
+async function loadMetrics() {
+  var clases = [];
+
+  const total = await leer(API + '/api/buscar?contar=1', (d) => !d || typeof d.total !== 'number');
+  if (total.clase === 'limpio') {
+    document.getElementById('m-total').textContent = total.datos.total.toLocaleString();
+  } else {
+    document.getElementById('m-total').textContent = '—';
+  }
+  clases.push(total.clase);
+
+  const ventas = await leer(
+    API + '/api/ventas?limit=1',
+    (d) => !d || !d.resumenHoy || typeof d.resumenHoy.cantidad !== 'number',
+  );
+  if (ventas.clase === 'limpio') {
+    const d = ventas.datos;
+    document.getElementById('m-sucursales').textContent = fmt(d.totalSucursales);
+    document.getElementById('m-ventas-hoy').textContent = fmt(d.resumenHoy.cantidad);
+    document.getElementById('m-monto-hoy').textContent = '$' + Number(d.resumenHoy.monto).toFixed(2);
+  } else {
+    document.getElementById('m-sucursales').textContent = '—';
+    document.getElementById('m-ventas-hoy').textContent = '—';
+    document.getElementById('m-monto-hoy').textContent = '—';
+  }
+  clases.push(ventas.clase);
+
+  // Una lectura protegida correcta demuestra que hay sesion y hay servicio.
+  if (clases.includes('limpio') || clases.includes('vacio')) {
+    limpiarAvisoGlobal();
+  }
+  // Y si falto la sesion o el servicio, se dice UNA vez, arriba.
+  if (clases.includes('sesion')) marcarAvisoGlobal('sesion');
+  else if (clases.includes('servicio')) marcarAvisoGlobal('servicio');
+
+  // El aviso del propio panel: solo cuando el problema es de estas rutas.
+  const avisoM = document.getElementById('metrics-aviso');
+  if (avisoM) {
+    if (clases.includes('panel')) {
+      avisoM.textContent = textoDeAviso('panel');
+      avisoM.style.display = '';
+    } else if (clases.includes('vacio')) {
+      avisoM.textContent = textoDeAviso('vacio');
+      avisoM.style.display = '';
+    } else {
+      avisoM.textContent = '';
+      avisoM.style.display = 'none';
+    }
+  }
+
+  checkHealth();
+}
+
+function openTerms(){ document.getElementById('terms-modal').classList.add('show'); }
+function closeTerms(){ document.getElementById('terms-modal').classList.remove('show'); }
+
+async function loadConfig(){
+  try{
+    const r = await fetch(API + '/api/config');
+    const c = await r.json();
+    if(c && c.clientName){
+      document.getElementById('footer-brand').textContent = c.clientName + ' Inventario — Demo';
+      document.title = c.clientName + ' — Inventario';
+    }
+    // Si el backend exige auth (AUTH_ENFORCED) y no hay sesión, empuja al login.
+    if(c && c.authRequired && !getToken()){
+      toast('Inicia sesión para acceder al sistema', false);
+      const nav = document.querySelector('.nav-item[onclick="showPage(\'usuarios\')"]');
+      if(nav) nav.click();
+    }
+  }catch(e){}
+}
+
+loadMetrics();
+loadConfig();
+
+// Sucursales de los tres selectores que antes venian escritas en el marcado.
+// Una sola peticion de red: cargarSucursales() cachea y las tres la comparten.
+// Cada uno conserva la opcion neutra que ya tenia; 'a-suc' no lleva ninguna a
+// proposito, porque ajustar stock exige decir en que sede.
+(async () => {
+  await fillSucursales('search-suc', '<option value="">Todas las sucursales</option>');
+  await fillSucursales('v-suc', '<option value="">Primera con stock disponible</option>');
+  await fillSucursales('a-suc', '');
+  // Sede habitual del cliente (CRM). Conserva la opcion neutra: un cliente
+  // recien dado de alta puede no tener territorio todavia.
+  await fillSucursales('c-sucursal', '<option value="">Sin asignar</option>');
+  // El selector global va DESPUES: comparte la misma peticion cacheada por
+  // cargarSucursales(), y al restaurar la sede recordada escribe en
+  // `search-suc`, que ya tiene que existir.
+  await montarSucursalGlobal();
+})();
+</script>
+</body>
+</html>

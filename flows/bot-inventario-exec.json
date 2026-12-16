@@ -1,0 +1,12 @@
+{
+  "name": "Bot Inventario — Resurtido (ejecutable)",
+  "nodes": [
+    { "key": "in", "type": "input", "config": { "_pos": { "x": 80, "y": 200 } } },
+    { "key": "resurtir", "type": "reorder_recommendation", "config": { "_pos": { "x": 360, "y": 200 } } },
+    { "key": "csv", "type": "export_csv", "config": { "name": "reorder-f2.csv", "_pos": { "x": 640, "y": 200 } } }
+  ],
+  "edges": [
+    { "from": "in", "to": "resurtir" },
+    { "from": "resurtir", "to": "csv" }
+  ]
+}
