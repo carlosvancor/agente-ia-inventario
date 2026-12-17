@@ -10,4 +10,4 @@ npm install
 npm run dev
 ```
 
-`VITE_API_BASE_URL` apunta al backend del agente (por defecto http://127.0.0.1:3001).
+`VITE_API_BASE_URL` apunta al backend del agente (por defecto http://127.0.0.1:3002).
