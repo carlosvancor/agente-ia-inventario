@@ -1,85 +1,55 @@
-# Agente IA de Inventario — API REST
+# Agente IA de Inventario
 
-API de inventario multi-sucursal con Express + Prisma + PostgreSQL.
+API REST de inventario multi-sucursal con agente de IA, auditoría y dashboard.
+Express + Prisma + PostgreSQL. Los datos de la demo son 100 % sintéticos.
 
 ---
 
-## ⚙️ Setup
+## 📦 Requisitos
+
+- Node.js 20 o superior
+- Docker (para PostgreSQL)
+- Un motor de IA compatible con el formato de mensajes de OpenAI, configurado con
+  `AI_BASE_URL` y `AI_MODEL`. **[COMPLETAR: programa y modelo usados]**
+
+---
+
+## ⚙️ Arranque rápido
 
 ```bash
-# 1. Instalar dependencias
+# 1. Dependencias
 npm install
 
-# 2. Configurar variables de entorno
+# 2. Variables de entorno (defínelas ANTES del primer arranque de la BD)
 cp .env.example .env
-# Editar DATABASE_URL en .env
+# Edita en .env: POSTGRES_PASSWORD, DATABASE_URL (misma contraseña),
+# JWT_SECRET y ADMIN_PASSWORD
 
-# 3. Crear tablas en la BD
+# 3. Base de datos (PostgreSQL en el puerto 5433)
+docker compose up -d
 npm run db:migrate
 
-# 4. Sembrar datos → ver "Escenarios de datos" abajo
+# 4. Datos de demo, en este orden, y usuario administrador
+npm run db:seed:sintetico
+npm run db:seed:comercial
+npm run db:seed:admin
 
-# 5. Iniciar en desarrollo (hot-reload)
-#    OJO: si vas a consumir la API de inventario, usa .\scripts\start-https.ps1 (ver abajo)
+# 5. API en http://127.0.0.1:3002 (hot-reload)
 npm run dev
 ```
 
+Con `AUTH_ENFORCED` vacío, la autenticación global está desactivada en
+desarrollo y activada en producción.
+
 ---
 
-## 🔒 Arranque con HTTPS (consumo de la API de inventario)
+## 🤖 Dashboard y agente
 
-Este proyecto consume la **API de inventario** a través de
-`INVENTORY_API_BASE_URL=https://localhost`, servido por Caddy con un certificado
-emitido por su **CA interna**. Esa CA **no está en el almacén de confianza de
-Windows**, así que Node no la reconoce por defecto.
+El dashboard está en `dashboard/` y apunta a la API con `VITE_API_BASE_URL`
+(por defecto `http://127.0.0.1:3002`). Desde su ventana de IA se hacen consultas
+al agente sobre el inventario de la base de datos.
 
-### Cómo iniciar
-
-```powershell
-.\scripts\start-https.ps1
-```
-
-Hace lo mismo que `npm run dev`, pero define antes `NODE_EXTRA_CA_CERTS`
-apuntando a la raíz de esa CA. Si arrancas con `npm run dev` a secas, el
-servidor levanta, pero **toda llamada a la API de inventario falla** con:
-
-```
-TypeError: fetch failed
-  cause: UNABLE_TO_GET_ISSUER_CERT_LOCALLY
-```
-
-### Por qué no está en `.env`
-
-Node lee `NODE_EXTRA_CA_CERTS` **al arrancar**, antes de ejecutar una sola línea
-de JavaScript. Este proyecto carga su configuración con `dotenv/config`
-(`src/index.ts:1`), que corre después: para entonces el almacén de certificados
-ya está construido y la variable se ignora. Tiene que estar en el entorno del
-**proceso**, no en un archivo que se lee en tiempo de ejecución.
-
-### Verificar que la CA existe
-
-Ajusta la ruta a donde tengas el volumen `docker-data` del proxy local:
-
-```powershell
-Test-Path "<ruta-plataforma>\docker-data\caddy\caddy\pki\authorities\local\root.crt"
-```
-
-Si devuelve `False`, el proxy local no ha levantado Caddy con HTTPS todavía, o el
-volumen de datos de Caddy se movió o se borró. El script aborta con un mensaje
-claro antes de arrancar Node.
-
-### Notas
-
-- **No desactives la validación TLS.** `NODE_TLS_REJECT_UNAUTHORIZED=0` y
-  `--insecure` la anulan para **todo el proceso**, no solo para la API de inventario.
-  Confiar en una CA concreta es lo correcto; ignorar todas, no.
-- **El certificado de servidor de Caddy es de vida corta** (unas 12 h) y Caddy lo
-  renueva solo mientras el contenedor esté vivo. Eso es normal y no afecta al
-  script: la confianza se establece contra la **raíz**, no contra la hoja.
-- **La raíz interna es válida hasta 2036-05-15**, según la última verificación.
-  Mientras no se borre el volumen de Caddy, no hay que hacer nada.
-- **La ruta depende de dónde viva `docker-data`.** Si esa ubicación cambia, hay
-  que actualizar el script, que por eso la valida y falla pronto en vez de tarde.
+**[COMPLETAR: comando para arrancar el dashboard y dos preguntas de ejemplo]**
 
 ---
 
@@ -166,6 +136,18 @@ Content-Type: application/json
 
 ---
 
+## 🧪 Pruebas
+
+```bash
+npx tsc --noEmit    # comprobación de tipos
+npx vitest run      # suite de pruebas
+```
+
+`tests/e2e/asistente-agente.e2e.ts` se ejecuta a mano y necesita el repositorio
+privado de Plataforma; no forma parte de la suite normal.
+
+---
+
 ## 📋 Scripts útiles
 
 | Comando | Acción |
@@ -184,19 +166,19 @@ Content-Type: application/json
 
 ```
 src/
-├── controllers/
-│   └── inventory.controller.ts   # Lógica de negocio
-├── middlewares/
-│   └── error.middleware.ts       # Manejo central de errores
-├── routes/
-│   └── inventory.routes.ts       # Definición de rutas
-├── utils/
-│   └── prisma.ts                 # Singleton de Prisma
-└── index.ts                      # Entrada del servidor
-scripts/
-└── lib/sedes.ts                  # Catálogo de sedes
-prisma/
-└── schema.prisma                 # Modelos de BD
+├── agent/          # Agente de IA: orquestador, configuración y cliente de la API
+├── controllers/    # Lógica de negocio
+├── data/           # Acceso a datos de inventario
+├── middlewares/    # Manejo central de errores
+├── routes/         # Definición de rutas
+├── services/       # Servicios (auditoría, reposición, traslados)
+├── utils/          # Utilidades (Prisma, configuración)
+└── index.ts        # Entrada del servidor
+dashboard/          # Dashboard (Vite)
+scripts/            # Seeds y utilidades
+prisma/             # schema.prisma y migraciones
+docs/               # Documentación técnica
+tests/              # Pruebas
 ```
 
 ---
