@@ -1,4 +1,4 @@
-import { describe, it, expect } from "vitest";
+﻿import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -99,7 +99,7 @@ const {
   textoDeAviso,
 } = fn;
 
-const BASE = "http://127.0.0.1:3001";
+const BASE = "http://127.0.0.1:3002";
 
 /** Una fila tal como la devuelve el servidor, con TODO lo que trae de más. */
 const FILA_SERVIDOR = {
@@ -676,7 +676,7 @@ describe("botón Analizar con IA", () => {
       "API",
       "token",
       "modelo local",
-      "3001",
+      "3002",
       "http",
       "puerto",
     ]) {
@@ -691,7 +691,7 @@ describe("botón Analizar con IA", () => {
 
   it("con código válido construye el fragmento, sin query string", () => {
     const u = urlAgenteComercial(BASE, "BOG-01");
-    expect(u).toBe("http://127.0.0.1:3001/inventario/agente#sede=BOG-01");
+    expect(u).toBe("http://127.0.0.1:3002/inventario/agente#sede=BOG-01");
     expect(u).toContain("/inventario/agente#sede=");
     expect(u).not.toContain("?");
   });
@@ -718,14 +718,14 @@ describe("botón Analizar con IA", () => {
       "BOG-01&a=b",
     ]) {
       const u = urlAgenteComercial(BASE, malo);
-      expect(u, `aceptó "${malo}"`).toBe("http://127.0.0.1:3001/inventario/agente");
+      expect(u, `aceptó "${malo}"`).toBe("http://127.0.0.1:3002/inventario/agente");
       expect(u).not.toContain("#");
     }
   });
 
   it("sin código abre la ruta limpia, sin fragmento", () => {
     for (const vacio of [null, undefined, "", 0, 7, {}, []]) {
-      expect(urlAgenteComercial(BASE, vacio)).toBe("http://127.0.0.1:3001/inventario/agente");
+      expect(urlAgenteComercial(BASE, vacio)).toBe("http://127.0.0.1:3002/inventario/agente");
     }
   });
 
@@ -796,7 +796,7 @@ describe("botón Analizar con IA", () => {
     // Si el patrón rechazara todo, las pruebas de arriba pasarían vacías.
     expect(urlAgenteComercial(BASE, "BOG-01")).toContain("#sede=");
     expect(urlAgenteComercial(BASE, "BOG-01")).not.toBe(
-      "http://127.0.0.1:3001/inventario/agente",
+      "http://127.0.0.1:3002/inventario/agente",
     );
   });
 
@@ -1148,7 +1148,7 @@ describe("regresión de los bloques 1 y 2 tras el cambio", () => {
   it("Analizar con IA y la navegación por fragmento siguen", () => {
     expect(HTML).toContain("Analizar con IA");
     expect(urlAgenteComercial(BASE, "BOG-01")).toBe(
-      "http://127.0.0.1:3001/inventario/agente#sede=BOG-01",
+      "http://127.0.0.1:3002/inventario/agente#sede=BOG-01",
     );
   });
 
